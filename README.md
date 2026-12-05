@@ -2,111 +2,98 @@
 
 > **Decisions Engineered by Causality.**
 
-An AI-powered copilot for Product Managers and Marketing teams to design, analyze, and interpret growth experiments with statistical rigor. Turn experiment ideas into structured blueprints and raw results into actionable insights — all through natural language.
+An AI copilot that helps Product Managers, marketers and analysts **design**, **analyze** and **interpret** growth experiments with statistical rigor. Describe an idea in plain language and get a structured experiment blueprint. Paste raw results and get a launch recommendation you can defend.
+
+The statistics are deterministic Python (SciPy / statsmodels). The LLM only plans and explains, so it never makes up a p-value.
 
 ---
 
 ## Features
 
-### 🤖 Agent Chat
-
-Conversational AI agent that understands your intent and routes to the right tool automatically.
-
-- Describe an experiment idea → generates a full design blueprint
-- Paste A/B test numbers → returns statistical analysis with launch recommendation
-- Ask about a causal question → runs Difference-in-Differences analysis
-- Supports bilingual conversation (English / Traditional Chinese)
-
-### 🧪 Experiment Design
-
-Structured experiment planning with automatic sample size calculation.
-
-- **Hypothesis formulation** — H0/H1 with one-sided or two-sided detection
-- **Sample size & duration** — powered by baseline rate, MDE, alpha, and power inputs
-- **Design blueprint** — goal, metrics, variants, randomization unit, traffic allocation
-- **AI rationale** — decision rule, feasibility assessment, and risk analysis
-
-### 📊 Results Analysis
-
-Statistical analysis engine for A/B tests and causal inference.
-
-**A/B Test Analysis**
-- Proportion tests (CTR, CVR) and revenue metrics (RPU)
-- Confidence intervals, p-values, and relative uplift
-- Sample Ratio Mismatch (SRM) detection
-- Multi-metric trade-off notes (CVR vs AOV vs RPU)
-
-**Difference-in-Differences (DiD)**
-- Supports both proportion (rate) and mean (numeric) metrics
-- Proper unit handling: pp for proportions, raw units for means
-- Statistical guardrails: no fabricated CI/p-value when variance is unavailable
-- Parallel trends status and assumption checks
-
-**AI Report Generation**
-- 5-section professional report: Summary → Interpretation → Recommendation → Risks → Next Checks
-- Guardrails against hallucinated statistics
-- Copy-to-clipboard for easy sharing
+| | What it does |
+|---|---|
+| 🤖 **Agent Chat** | A chat interface that detects intent and routes to the right tool. It asks clarifying questions when inputs are missing or ambiguous (e.g. which primary metric). Supports English and Traditional Chinese. |
+| 🧪 **Experiment Design** | H0/H1, primary and guardrail metrics, variants, randomization unit, traffic split, **sample size and duration** from baseline rate, MDE, α and power, and an AI-written rationale. |
+| 📊 **A/B Test Analysis** | CTR, CVR and RPU comparisons with CI, p-value and relative uplift. **Sample Ratio Mismatch** check, multiple-comparison warning, and CVR × AOV × RPU trade-off notes. |
+| 🔀 **Difference-in-Differences** | Causal estimate for non-randomized rollouts. Handles proportion and mean metrics with correct units (pp vs raw). CI and p-value are only reported when the variance is identifiable. |
+| 📝 **AI Report** | Five sections: Summary → Interpretation → Recommendation → Risks → Next checks. Guardrails against hallucinated statistics. |
 
 ---
 
 ## Architecture
 
 ```
+          ┌──────────────── frontend/ (Next.js 14, App Router) ────────────────┐
+          │  /agent        /experiment-design        /analysis                 │
+          └──────┬──────────────────┬─────────────────────┬────────────────────┘
+                 │ POST /api/agent-chat                    │ POST /api/analyze-*
+                 ▼                  │ POST /api/experiment-design
+   ┌──────────────────────────┐     ▼                     ▼
+   │ GrowthExperimentAgent    │   ┌─────────────────────────────────┐
+   │ (intent + param          │   │ FastAPI routes (thin adapters)  │
+   │  extraction via LLM)     │   └───────────────┬─────────────────┘
+   └────────────┬─────────────┘                   │
+                └───────────────┬─────────────────┘
+                                ▼
+        ┌────────────────────────────────────────────────┐
+        │ services/analysis.py  — pure, deterministic    │
+        │ analyze_ab_test · analyze_did · plan_sample_size│
+        └───────────────┬────────────────────────────────┘
+                        ▼
+        stats_calculator.py · causal_analyzer.py (SciPy / statsmodels)
+
+        ReportWriterAgent / ExperimentDesignAgent (LLM) turn computed numbers into prose
+```
+
+**Design principle:** the REST endpoints and the chat agent both go through one analysis module, `app/services/analysis.py`. **The same input always gives the same numbers**, whether it arrives as a form submission or a chat message. `tests/test_entrypoint_parity.py` enforces this.
+
+```
 growth-experiment-copilot/
-├── backend/                    # FastAPI (Python 3.10+)
+├── backend/                         # FastAPI · Python 3.12 · uv
+│   ├── pyproject.toml               # dependencies, pytest + ruff config
+│   ├── uv.lock
 │   ├── app/
-│   │   ├── api/
-│   │   │   ├── chat_agent.py           # POST /api/agent-chat
-│   │   │   ├── experiment_design.py    # POST /api/experiment-design
-│   │   │   ├── analysis_ab_test.py     # POST /api/analyze-ab-test
-│   │   │   └── analysis_causal.py      # POST /api/analyze-causal
-│   │   ├── services/
-│   │   │   ├── agent_orchestrator.py   # Intent detection + tool routing
-│   │   │   ├── agent_experiment_design.py  # Design blueprint generation
-│   │   │   ├── agent_report_writer.py  # LLM report writer (A/B + DiD)
-│   │   │   ├── stats_calculator.py     # Statistical tests (z-test, SRM)
-│   │   │   └── causal_analyzer.py      # DiD estimator + uplift modeling
-│   │   ├── models/                     # Pydantic request/response schemas
-│   │   └── core/config.py             # Settings + env vars
-│   └── requirements.txt
-│
-└── frontend/                   # Next.js 14 (App Router, TypeScript)
-    ├── app/
-    │   ├── page.tsx                    # Landing page
-    │   ├── agent/page.tsx              # Agent Chat interface
-    │   ├── experiment-design/page.tsx  # Experiment Design form
-    │   └── analysis/page.tsx           # A/B Test + DiD analysis
-    ├── components/                     # Shared UI components
-    └── lib/api.ts                      # Backend API client
+│   │   ├── main.py                  # app factory, CORS, routers
+│   │   ├── core/config.py           # pydantic-settings (env / .env)
+│   │   ├── api/                     # HTTP adapters, one file per endpoint
+│   │   ├── models/                  # Pydantic request/response schemas
+│   │   └── services/
+│   │       ├── analysis.py          # ★ shared deterministic analysis
+│   │       ├── stats_calculator.py  # z-tests, CIs, power, SRM
+│   │       ├── causal_analyzer.py   # DiD, uplift model
+│   │       ├── agent_orchestrator.py      # chat: intent → tool routing
+│   │       ├── agent_experiment_design.py # LLM design blueprint
+│   │       └── agent_report_writer.py     # LLM report writer
+│   └── tests/
+├── frontend/                        # Next.js 14 · TypeScript · Tailwind
+│   ├── app/                         # pages: /, /agent, /experiment-design, /analysis
+│   ├── components/
+│   └── lib/api.ts                   # typed backend client
+└── render.yaml                      # backend deploy (Render)
 ```
 
 ---
 
-## Quick Start
+## Quick start
 
 ### Prerequisites
 
-- Python 3.10+
-- Node.js 18+
-- OpenAI API key
+- [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh` or `brew install uv`). uv downloads Python 3.12 for you.
+- Node.js 18+ (`brew install node` or [nvm](https://github.com/nvm-sh/nvm))
+- An OpenAI API key
 
 ### 1. Backend
 
 ```bash
 cd backend
-python -m venv .venv
-source .venv/bin/activate
-
-pip install -r requirements.txt
-
-# Configure environment
-cp .env.example .env
-# Edit .env → set OPENAI_API_KEY=sk-...
-
-uvicorn app.main:app --reload --port 8000
+cp .env.example .env          # then set OPENAI_API_KEY
+uv sync                       # creates .venv and installs locked deps (incl. dev tools)
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
-API available at `http://localhost:8000`
+- API: <http://localhost:8000>
+- Interactive docs: <http://localhost:8000/docs>
+- Health: <http://localhost:8000/health>
 
 ### 2. Frontend
 
@@ -116,51 +103,98 @@ npm install
 npm run dev
 ```
 
-App available at `http://localhost:3000`
+Open <http://localhost:3000>.
 
 ---
 
-## Environment Variables
+## Development
+
+All commands run from `backend/`:
+
+| Task | Command |
+|---|---|
+| Run tests | `uv run pytest` |
+| Lint | `uv run ruff check` |
+| Format | `uv run ruff format` |
+| Add a dependency | `uv add <package>` (dev-only: `uv add --dev <package>`) |
+| Upgrade the lockfile | `uv lock --upgrade` |
+
+The tests don't call OpenAI: the LLM report writer is replaced with a fake. They cover the statistics, the shared analysis interface, and REST and chat parity.
+
+---
+
+## Configuration
+
+Backend settings are loaded from environment variables or `backend/.env` (see `app/core/config.py`):
 
 | Variable | Default | Description |
 |---|---|---|
 | `OPENAI_API_KEY` | *(required)* | OpenAI API key |
-| `LLM_MODEL` | `gpt-4o-mini` | Model for LLM calls |
-| `LLM_TEMPERATURE` | `0.3` | LLM temperature |
-| `FRONTEND_URL` | `http://localhost:3000` | CORS allowed origin |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend URL (frontend) |
+| `LLM_MODEL` | `gpt-4o-mini` | Model used for all LLM calls |
+| `LLM_TEMPERATURE` | `0.3` | Sampling temperature |
+| `FRONTEND_URL` | `http://localhost:3000` | Extra allowed CORS origin (`localhost:3000/3001` and `*.vercel.app` are always allowed) |
+
+Frontend:
+
+| Variable | Default | Description |
+|---|---|---|
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend base URL |
 
 ---
 
-## API Reference
+## API
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/agent-chat` | Chat with the AI agent (auto-routes to tools) |
-| `POST` | `/api/experiment-design` | Generate experiment blueprint + sample size |
-| `POST` | `/api/analyze-ab-test` | Analyze A/B test with statistical tests |
-| `POST` | `/api/analyze-causal` | Run DiD or uplift causal analysis |
+| `POST` | `/api/agent-chat` | Chat with the agent (detects intent, then routes to a tool) |
+| `POST` | `/api/experiment-design` | Experiment blueprint, sample size and duration |
+| `POST` | `/api/analyze-ab-test` | A/B/n analysis: metrics, tests, SRM, AI report |
+| `POST` | `/api/analyze-causal` | `mode: "did"` (Difference-in-Differences) or `mode: "uplift"` |
 | `GET` | `/health` | Health check |
+
+Full request and response schemas: <http://localhost:8000/docs>.
 
 ---
 
-## Tech Stack
+## Statistical methodology
+
+| Analysis | Method |
+|---|---|
+| Sample size | Two-sample, two-sided z-test on proportions (`statsmodels` `NormalIndPower`). The MDE is relative to the baseline. Duration = n × variants / daily traffic. |
+| CTR / CVR | Two-proportion z-test. Score-method CI for *treatment − control*. Warns when counts are small (< 5 events) or n < 30. |
+| RPU | Normal approximation from aggregates, assuming a coefficient of variation of 1 (conservative for heavy-tailed revenue). Upload per-user data for exact inference. |
+| SRM | χ² goodness-of-fit against the expected allocation (default: equal split). Flagged at p < 0.01 and shown first. |
+| DiD | (T_post − T_pre) − (C_post − C_pre). For proportions, the SE combines the four binomial cell variances. For means, no CI or p-value is given, because the variance can't be identified from aggregate means. |
+
+Sign convention everywhere: **positive = treatment better than control**.
+
+---
+
+## Deployment
+
+- **Backend → Render** using `render.yaml`. The root directory is `backend/`. The build runs `uv sync --frozen --no-dev` and the start command is `uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `OPENAI_API_KEY` and `FRONTEND_URL` in the Render dashboard.
+- **Frontend → Vercel.** The root directory is `frontend/`. Set `NEXT_PUBLIC_API_URL` to the Render URL.
+
+---
+
+## Troubleshooting
+
+- **The frontend can't reach the backend:** check that the backend is running on port 8000, or set `NEXT_PUBLIC_API_URL`.
+- **CORS errors:** add your frontend origin with `FRONTEND_URL`.
+- **OpenAI errors:** check `OPENAI_API_KEY` in `backend/.env`.
+- **Port 8000 is already in use:** `uv run uvicorn app.main:app --reload --port 8001`, and point `NEXT_PUBLIC_API_URL` to the new port.
+
+---
+
+## Tech stack
 
 | Layer | Technology |
 |---|---|
-| **Backend** | FastAPI · Pydantic v2 · LangChain · OpenAI |
-| **Statistics** | SciPy · statsmodels · NumPy · pandas · scikit-learn |
-| **Frontend** | Next.js 14 · TypeScript · Tailwind CSS · React Markdown |
-| **Deployment** | Render (backend) · Vercel (frontend) |
-
----
-
-## Testing
-
-```bash
-cd backend
-pytest
-```
+| Backend | FastAPI · Pydantic v2 · pydantic-settings · LangChain · OpenAI |
+| Statistics | SciPy · statsmodels · NumPy · pandas · scikit-learn |
+| Tooling | uv · Ruff · pytest |
+| Frontend | Next.js 14 · TypeScript · Tailwind CSS · React Markdown |
+| Deployment | Render (backend) · Vercel (frontend) |
 
 ---
 
