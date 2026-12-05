@@ -200,4 +200,4 @@ Sign convention everywhere: **positive = treatment better than control**.
 
 ## License
 
-MIT
+[MIT](LICENSE)
