@@ -10,7 +10,7 @@ Example expected behavior for A/B test:
         - Absolute difference: +1.5 percentage points
         - Relative uplift: ~30%
         - p-value: ~0.15
-    
+
     Expected output should:
         - State control CVR 5.0%, treatment CVR 6.5%
         - Report +1.5pp absolute difference, ~30% relative uplift
@@ -18,6 +18,7 @@ Example expected behavior for A/B test:
         - Recommend "extend experiment" rather than "immediate rollout"
         - NOT invent metrics like CTR or ARPU if not provided
 """
+
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -196,33 +197,33 @@ Focus on interpretation and decision support."""
 
 class ReportWriterAgent:
     """Agent that uses LLM to write human-friendly analytical reports.
-    
+
     This class generates professional reports for experiment analysis results.
     All statistical calculations are performed by stats_calculator.py - the LLM
     only interprets and explains the pre-calculated values.
     """
-    
+
     def __init__(self):
         self.llm = ChatOpenAI(
             model=settings.LLM_MODEL,
             temperature=0.3,  # Slightly higher for natural language, but still focused
-            api_key=settings.OPENAI_API_KEY if settings.OPENAI_API_KEY else None
+            api_key=settings.OPENAI_API_KEY if settings.OPENAI_API_KEY else None,
         )
-    
+
     def write_ab_test_report(
         self,
         variant_results: list[dict[str, Any]],
         comparisons: list[dict[str, Any]],
         warnings: list[str],
         trade_off_notes: str = "",
-        primary_metric: str = "cvr"
+        primary_metric: str = "cvr",
     ) -> str:
         """
         Write a human-friendly A/B test analysis report.
-        
+
         The report uses ONLY the metrics provided in variant_results and comparisons.
         All statistical values (uplift, p-value, CI) come from stats_calculator.py.
-        
+
         Args:
             variant_results: List of variant result dictionaries containing:
                 - name: variant name
@@ -245,60 +246,60 @@ class ReportWriterAgent:
             warnings: List of warning messages (including SRM if detected)
             trade_off_notes: Optional string with trade-off summary
             primary_metric: The primary metric type ("cvr", "ctr", "revenue_per_user")
-        
+
         Returns:
             Markdown formatted report following the 5-section structure
         """
         # Determine if this is a monetary metric
         is_monetary = primary_metric in ("revenue_per_user", "arpu", "aov")
-        
+
         # Build variant summary - ONLY show the primary metric to avoid confusing the LLM
         variant_lines = []
         for v in variant_results:
             parts = [f"**{v.get('name', 'Unknown')}**: {v.get('users', 0):,} users"]
-            
+
             if is_monetary:
                 # For RPU: show revenue, RPU — do NOT show CVR/CTR
-                revenue = v.get('revenue')
+                revenue = v.get("revenue")
                 if revenue is not None and revenue > 0:
                     parts.append(f"${revenue:,.2f} revenue")
-                arpu = v.get('arpu')
+                arpu = v.get("arpu")
                 if arpu is not None and arpu > 0:
                     parts.append(f"${arpu:.2f} RPU")
-                orders = v.get('orders') or v.get('conversions')
+                orders = v.get("orders") or v.get("conversions")
                 if orders is not None and orders > 0:
                     parts.append(f"{orders:,} orders")
             elif primary_metric == "ctr":
                 # For CTR: show clicks, CTR — do NOT show CVR/RPU
-                clicks = v.get('clicks')
+                clicks = v.get("clicks")
                 if clicks is not None and clicks > 0:
                     parts.append(f"{clicks:,} clicks")
-                ctr = v.get('ctr')
+                ctr = v.get("ctr")
                 if ctr is not None and ctr > 0:
                     parts.append(f"{ctr:.2%} CTR")
             else:
                 # For CVR: show conversions, CVR — do NOT show CTR/RPU
-                orders = v.get('orders') or v.get('conversions')
+                orders = v.get("orders") or v.get("conversions")
                 if orders is not None and orders > 0:
                     parts.append(f"{orders:,} conversions")
-                cvr = v.get('cvr')
+                cvr = v.get("cvr")
                 if cvr is not None and cvr > 0:
                     parts.append(f"{cvr:.2%} CVR")
-            
+
             variant_lines.append("- " + ", ".join(parts))
-        
+
         variant_str = "\n".join(variant_lines)
-        
+
         # Build secondary metrics section — always include cross-metric data when available
         # so the LLM can reason about trade-offs (AOV, CVR/RPU cross-reference)
         secondary_lines = []
         for v in variant_results:
-            name = v.get('name', 'Unknown')
-            users = v.get('users', 0)
-            orders = v.get('orders') or v.get('conversions')
-            revenue = v.get('revenue')
-            clicks = v.get('clicks')
-            
+            name = v.get("name", "Unknown")
+            users = v.get("users", 0)
+            orders = v.get("orders") or v.get("conversions")
+            revenue = v.get("revenue")
+            clicks = v.get("clicks")
+
             sec_parts = []
             # Compute AOV if both orders and revenue are available
             if orders and orders > 0 and revenue and revenue > 0:
@@ -319,57 +320,57 @@ class ReportWriterAgent:
             if primary_metric != "ctr" and clicks and clicks > 0 and users > 0:
                 ctr_val = clicks / users
                 sec_parts.append(f"CTR={ctr_val:.2%}")
-            
+
             if sec_parts:
                 secondary_lines.append(f"- {name}: " + ", ".join(sec_parts))
-        
+
         secondary_str = "\n".join(secondary_lines) if secondary_lines else "No secondary metrics available"
-        
+
         # Build comparison summary with explicit sign convention
         comparison_lines = []
         for c in comparisons:
-            metric = c.get('metric_name', 'Conversion Rate')
-            treatment = c.get('treatment_name', 'Treatment')
-            control = c.get('control_name', 'Control')
-            
-            abs_diff = c.get('absolute_difference', 0)
-            rel_uplift = c.get('relative_uplift_percent', 0)
-            p_value = c.get('p_value', 1.0)
-            is_sig = c.get('is_significant', False)
-            ci_lower = c.get('ci_lower')
-            ci_upper = c.get('ci_upper')
-            
+            metric = c.get("metric_name", "Conversion Rate")
+            treatment = c.get("treatment_name", "Treatment")
+            control = c.get("control_name", "Control")
+
+            abs_diff = c.get("absolute_difference", 0)
+            rel_uplift = c.get("relative_uplift_percent", 0)
+            p_value = c.get("p_value", 1.0)
+            is_sig = c.get("is_significant", False)
+            ci_lower = c.get("ci_lower")
+            ci_upper = c.get("ci_upper")
+
             line = f"- **{treatment}** vs **{control}** ({metric}):\n"
-            
+
             # Determine unit formatting based on metric type
-            is_monetary = metric.lower() in ('revenue per user', 'rpu', 'aov', 'arpu', 'average order value')
-            
+            is_monetary = metric.lower() in ("revenue per user", "rpu", "aov", "arpu", "average order value")
+
             if is_monetary:
                 line += f"  - Absolute difference (treatment - control): ${abs_diff:+.2f} per user\n"
                 line += f"  - Relative uplift: {rel_uplift:+.1f}%\n"
                 line += f"  - p-value: {p_value:.4f}\n"
-                
+
                 if ci_lower is not None and ci_upper is not None:
                     line += f"  - 95% CI for diff: [${ci_lower:.2f}, ${ci_upper:.2f}] per user\n"
             else:
                 # Proportion metrics (CTR, CVR) — use pp
-                line += f"  - Absolute difference (treatment - control): {abs_diff:+.4f} ({abs_diff*100:+.2f} pp)\n"
+                line += f"  - Absolute difference (treatment - control): {abs_diff:+.4f} ({abs_diff * 100:+.2f} pp)\n"
                 line += f"  - Relative uplift: {rel_uplift:+.1f}%\n"
                 line += f"  - p-value: {p_value:.4f}\n"
-                
+
                 if ci_lower is not None and ci_upper is not None:
-                    line += f"  - 95% CI for diff: [{ci_lower*100:.2f} pp, {ci_upper*100:.2f} pp]\n"
-            
+                    line += f"  - 95% CI for diff: [{ci_lower * 100:.2f} pp, {ci_upper * 100:.2f} pp]\n"
+
             line += f"  - Statistically significant at α=0.05: {'**Yes**' if is_sig else 'No'}"
-            
+
             comparison_lines.append(line)
-        
+
         comparison_str = "\n".join(comparison_lines) if comparison_lines else "No comparisons available"
-        
+
         # Build warnings - highlight SRM prominently
-        srm_warnings = [w for w in warnings if 'SRM' in w.upper() or 'allocation' in w.lower()]
+        srm_warnings = [w for w in warnings if "SRM" in w.upper() or "allocation" in w.lower()]
         other_warnings = [w for w in warnings if w not in srm_warnings]
-        
+
         warning_parts = []
         if srm_warnings:
             warning_parts.append("**⚠️ CRITICAL - SRM/Allocation Issues:**")
@@ -378,12 +379,12 @@ class ReportWriterAgent:
             if srm_warnings:
                 warning_parts.append("\n**Other Warnings:**")
             warning_parts.extend([f"- {w}" for w in other_warnings])
-        
+
         warning_str = "\n".join(warning_parts) if warning_parts else "None"
-        
+
         # Build trade-off notes section
         trade_off_str = trade_off_notes if trade_off_notes else "No secondary metric trade-offs to note."
-        
+
         # Build metric context for the LLM
         if is_monetary:
             metric_context = """PRIMARY METRIC: Revenue Per User (RPU) — a MONETARY metric.
@@ -404,7 +405,7 @@ UNIT RULES:
 UNIT RULES:
 - Use percentage points (pp) for absolute differences and CI.
 - Do NOT mention CTR, RPU, or other metrics unless noted as a secondary metric."""
-        
+
         # Construct the human message
         human_content = f"""Analyze this A/B test data and write a professional report following the 5-section structure:
 
@@ -432,40 +433,34 @@ Remember:
 - Write for PMs and marketers who need to make a launch decision
 - If SRM is detected, make this the FIRST thing you mention in Risks section"""
 
-        messages = [
-            SystemMessage(content=AB_TEST_REPORT_SYSTEM_PROMPT),
-            HumanMessage(content=human_content)
-        ]
-        
+        messages = [SystemMessage(content=AB_TEST_REPORT_SYSTEM_PROMPT), HumanMessage(content=human_content)]
+
         response = self.llm.invoke(messages)
-        return response.content if hasattr(response, 'content') else str(response)
-    
-    def write_did_report(
-        self,
-        did_results: dict[str, Any]
-    ) -> str:
+        return response.content if hasattr(response, "content") else str(response)
+
+    def write_did_report(self, did_results: dict[str, Any]) -> str:
         """
         Write a human-friendly DiD analysis report.
-        
+
         Args:
             did_results: Dictionary with DiD results from causal_analyzer.py
-        
+
         Returns:
             Markdown formatted report
         """
         # Calculate changes for clearer context
-        treatment_pre = did_results.get('treatment_pre', 0)
-        treatment_post = did_results.get('treatment_post', 0)
-        control_pre = did_results.get('control_pre', 0)
-        control_post = did_results.get('control_post', 0)
-        metric_type = did_results.get('metric_type', 'proportion')
-        
+        treatment_pre = did_results.get("treatment_pre", 0)
+        treatment_post = did_results.get("treatment_post", 0)
+        control_pre = did_results.get("control_pre", 0)
+        control_post = did_results.get("control_post", 0)
+        metric_type = did_results.get("metric_type", "proportion")
+
         treatment_change = treatment_post - treatment_pre
         control_change = control_post - control_pre
-        did_estimate = did_results.get('did_estimate', 0)
-        
+        did_estimate = did_results.get("did_estimate", 0)
+
         # Determine p-value string (guard against missing)
-        p_val = did_results.get('p_value')
+        p_val = did_results.get("p_value")
         if p_val is None:
             if metric_type == "mean":
                 p_str = "not provided (variance/SD not available from aggregate means)"
@@ -477,25 +472,24 @@ Remember:
             p_str = f"{p_val:.4f}"
 
         # Guard against fabricated CI
-        ci_lower = did_results.get('ci_lower')
-        ci_upper = did_results.get('ci_upper')
-        ci_is_valid = (
-            ci_lower is not None
-            and ci_upper is not None
-            and not (ci_lower == 0 and ci_upper == 0)
-        )
+        ci_lower = did_results.get("ci_lower")
+        ci_upper = did_results.get("ci_upper")
+        ci_is_valid = ci_lower is not None and ci_upper is not None and not (ci_lower == 0 and ci_upper == 0)
 
         # Format values based on metric_type
         if metric_type == "proportion":
             # Proportion: use % and pp
             def fmt_val(v):
-                return f"{v*100:.2f}%"
+                return f"{v * 100:.2f}%"
+
             def fmt_change(v):
-                return f"{v:+.4f} ({v*100:+.2f} pp)"
+                return f"{v:+.4f} ({v * 100:+.2f} pp)"
+
             def fmt_did(v):
-                return f"{v:+.4f} ({v*100:+.2f} pp)"
+                return f"{v:+.4f} ({v * 100:+.2f} pp)"
+
             if ci_is_valid:
-                ci_str = f"[{ci_lower*100:.2f} pp, {ci_upper*100:.2f} pp]"
+                ci_str = f"[{ci_lower * 100:.2f} pp, {ci_upper * 100:.2f} pp]"
             else:
                 ci_str = "not provided"
             unit_note = "Values are proportions (rates). Changes expressed in percentage points (pp)."
@@ -503,10 +497,13 @@ Remember:
             # Mean: use plain numeric units
             def fmt_val(v):
                 return f"{v:,.2f}"
+
             def fmt_change(v):
                 return f"{v:+,.2f} units"
+
             def fmt_did(v):
                 return f"{v:+,.2f} units"
+
             if ci_is_valid:
                 ci_str = f"[{ci_lower:,.2f}, {ci_upper:,.2f}] units"
             else:
@@ -514,11 +511,13 @@ Remember:
             unit_note = "Values are numeric means. Changes expressed in original units (not % or pp)."
 
         # Determine parallel trends status based on number of pre-periods
-        pre_periods = did_results.get('pre_periods', 1)
+        pre_periods = did_results.get("pre_periods", 1)
         if pre_periods is not None and pre_periods > 1:
             parallel_trends_status = f"Multiple pre-periods provided ({pre_periods}). Parallel trends can be assessed."
         else:
-            parallel_trends_status = "Single pre-period only. Parallel trends cannot be validated with a single pre-period."
+            parallel_trends_status = (
+                "Single pre-period only. Parallel trends cannot be validated with a single pre-period."
+            )
 
         human_content = f"""Difference-in-Differences Analysis Results:
 
@@ -536,8 +535,8 @@ Control group:
 - Change (Post - Pre): {fmt_change(control_change)}
 
 DiD Results:
-- Pre-period difference (Treatment - Control): {fmt_val(did_results.get('pre_difference', 0))}
-- Post-period difference (Treatment - Control): {fmt_val(did_results.get('post_difference', 0))}
+- Pre-period difference (Treatment - Control): {fmt_val(did_results.get("pre_difference", 0))}
+- Post-period difference (Treatment - Control): {fmt_val(did_results.get("post_difference", 0))}
 - DiD Estimate (causal effect): {fmt_did(did_estimate)}
 - 95% Confidence Interval: {ci_str}
 - P-value: {p_str}
@@ -552,24 +551,18 @@ Write a professional DiD analysis report following the 5-section structure:
 5. Next Checks
 """
 
-        messages = [
-            SystemMessage(content=DID_REPORT_SYSTEM_PROMPT),
-            HumanMessage(content=human_content)
-        ]
-        
+        messages = [SystemMessage(content=DID_REPORT_SYSTEM_PROMPT), HumanMessage(content=human_content)]
+
         response = self.llm.invoke(messages)
-        return response.content if hasattr(response, 'content') else str(response)
-    
-    def write_uplift_report(
-        self,
-        uplift_results: dict[str, Any]
-    ) -> str:
+        return response.content if hasattr(response, "content") else str(response)
+
+    def write_uplift_report(self, uplift_results: dict[str, Any]) -> str:
         """
         Write a human-friendly uplift modeling report.
-        
+
         Args:
             uplift_results: Dictionary with uplift modeling results
-        
+
         Returns:
             Markdown formatted report
         """
@@ -583,18 +576,20 @@ Your report should:
 
 Use professional English focused on actionable insights."""
 
-        buckets_str = "\n".join([
-            f"- {b.get('bucket_name', 'Unknown')}: "
-            f"Average predicted uplift = {b.get('average_predicted_uplift', 0):.4f}, "
-            f"Fraction of users = {b.get('fraction_of_users', 0):.2%}, "
-            f"Estimated incremental conversions = {b.get('estimated_incremental_conversions', 0) or 0:.2f}"
-            for b in uplift_results.get("buckets", [])
-        ])
-        
+        buckets_str = "\n".join(
+            [
+                f"- {b.get('bucket_name', 'Unknown')}: "
+                f"Average predicted uplift = {b.get('average_predicted_uplift', 0):.4f}, "
+                f"Fraction of users = {b.get('fraction_of_users', 0):.2%}, "
+                f"Estimated incremental conversions = {b.get('estimated_incremental_conversions', 0) or 0:.2f}"
+                for b in uplift_results.get("buckets", [])
+            ]
+        )
+
         human_content = f"""Uplift Modeling Results:
 
-Overall Average Uplift: {uplift_results.get('overall_average_uplift', 0):.4f}
-Total Users: {uplift_results.get('total_users', 0):,}
+Overall Average Uplift: {uplift_results.get("overall_average_uplift", 0):.4f}
+Total Users: {uplift_results.get("total_users", 0):,}
 
 Uplift Buckets:
 {buckets_str}
@@ -605,10 +600,7 @@ Write a comprehensive report explaining:
 3. Limitations of observational uplift analysis
 4. Recommendations for validation with randomized experiments"""
 
-        messages = [
-            SystemMessage(content=system_prompt),
-            HumanMessage(content=human_content)
-        ]
-        
+        messages = [SystemMessage(content=system_prompt), HumanMessage(content=human_content)]
+
         response = self.llm.invoke(messages)
-        return response.content if hasattr(response, 'content') else str(response)
+        return response.content if hasattr(response, "content") else str(response)
