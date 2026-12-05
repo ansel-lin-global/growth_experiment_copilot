@@ -1,8 +1,10 @@
 """LangChain agent for experiment design reasoning."""
-from typing import Dict, Any
-from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
+
 import json
+from typing import Any
+
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_openai import ChatOpenAI
 
 from app.core.config import settings
 from app.models.experiment_design import ExperimentDesignCard
@@ -10,15 +12,15 @@ from app.models.experiment_design import ExperimentDesignCard
 
 class ExperimentDesignAgent:
     """Agent that uses LLM to design experiments from natural language descriptions."""
-    
+
     def __init__(self):
         # LangChain 1.0: api_key can be passed directly or via environment variable
         self.llm = ChatOpenAI(
             model=settings.LLM_MODEL,
             temperature=settings.LLM_TEMPERATURE,
-            api_key=settings.OPENAI_API_KEY if settings.OPENAI_API_KEY else None
+            api_key=settings.OPENAI_API_KEY if settings.OPENAI_API_KEY else None,
         )
-    
+
     def design_experiment(
         self,
         description: str,
@@ -28,11 +30,11 @@ class ExperimentDesignAgent:
         power: float = 0.8,
         expected_daily_traffic: int = 1000,
         sample_size: int = None,
-        estimated_duration: int = None
-    ) -> Dict[str, Any]:
+        estimated_duration: int = None,
+    ) -> dict[str, Any]:
         """
         Design an experiment from a natural language description.
-        
+
         Args:
             description: Natural language description of the experiment
             baseline_rate: Optional baseline rate
@@ -42,12 +44,15 @@ class ExperimentDesignAgent:
             expected_daily_traffic: Optional expected daily traffic
             sample_size: Pre-calculated sample size (if available)
             estimated_duration: Pre-calculated duration (if available)
-        
+
         Returns:
             Dictionary with design_card and llm_explanation
         """
-        prompt_template = ChatPromptTemplate.from_messages([
-            ("system", """You are a senior Product Data Scientist specializing in experiment design. 
+        prompt_template = ChatPromptTemplate.from_messages(
+            [
+                (
+                    "system",
+                    """You are a senior Product Data Scientist specializing in experiment design. 
 Your task is to analyze an experiment description and extract structured parameters for a formal design blueprint.
 
 Guidelines:
@@ -87,8 +92,11 @@ Respond with a JSON object containing:
 - traffic_allocation: string or null
 - notes: list of strings
 
-Be specific and actionable. Avoid generic advice."""),
-            ("human", """Experiment description: {description}
+Be specific and actionable. Avoid generic advice.""",
+                ),
+                (
+                    "human",
+                    """Experiment description: {description}
 
 Additional context:
 - Baseline rate: {baseline_rate}
@@ -96,22 +104,26 @@ Additional context:
 - Sample size per variant: {sample_size}
 - Estimated duration: {estimated_duration} days
 
-Provide the experiment design in JSON format.""")
-        ])
-        
+Provide the experiment design in JSON format.""",
+                ),
+            ]
+        )
+
         prompt = prompt_template.format_messages(
             description=description,
             baseline_rate=baseline_rate if baseline_rate is not None else "not provided",
-            minimum_detectable_effect=minimum_detectable_effect if minimum_detectable_effect is not None else "not provided",
+            minimum_detectable_effect=minimum_detectable_effect
+            if minimum_detectable_effect is not None
+            else "not provided",
             sample_size=sample_size if sample_size is not None else "not calculated",
-            estimated_duration=estimated_duration if estimated_duration is not None else "not calculated"
+            estimated_duration=estimated_duration if estimated_duration is not None else "not calculated",
         )
-        
+
         # Get structured response
         response = self.llm.invoke(prompt)
         # LangChain 1.0: response is an AIMessage with content attribute
-        content = response.content if hasattr(response, 'content') else str(response)
-        
+        content = response.content if hasattr(response, "content") else str(response)
+
         # Try to parse JSON from the response
         try:
             # Extract JSON if wrapped in markdown code blocks
@@ -123,7 +135,7 @@ Provide the experiment design in JSON format.""")
                 json_start = content.find("```") + 3
                 json_end = content.find("```", json_start)
                 content = content[json_start:json_end].strip()
-            
+
             design_data = json.loads(content)
         except json.JSONDecodeError:
             # Fallback
@@ -135,26 +147,31 @@ Provide the experiment design in JSON format.""")
                 "guardrail_metrics": [],
                 "design_type": "A/B",
                 "variants": "2 variants: control and treatment",
-                "notes": ["Ensure proper randomization"]
+                "notes": ["Ensure proper randomization"],
             }
-        
+
         # Detect if user intent is directional (one-sided)
-        is_one_sided = any(word in description.lower() for word in ['increase', 'higher', 'improve', 'boost', 'better', 'more'])
+        is_one_sided = any(
+            word in description.lower() for word in ["increase", "higher", "improve", "boost", "better", "more"]
+        )
         hypothesis_type = "one-sided (treatment > control)" if is_one_sided else "two-sided"
-        
+
         # Prepare actual values for the prompt
         baseline_str = f"{baseline_rate}" if baseline_rate is not None else "not provided"
         mde_str = f"{minimum_detectable_effect * 100:.0f}%" if minimum_detectable_effect is not None else "not provided"
         traffic_str = f"{expected_daily_traffic:,}" if expected_daily_traffic is not None else "not provided"
         sample_str = f"{sample_size:,}" if sample_size else "not computed"
         duration_str = f"{estimated_duration}" if estimated_duration else "not computed"
-        
+
         # Feasibility flag
         duration_is_long = estimated_duration is not None and estimated_duration > 30
-        
+
         # Generate explanation (Rationale)
-        explanation_prompt = ChatPromptTemplate.from_messages([
-("system", """You are a senior Product Data Scientist writing experiment rationale for a Product Manager.
+        explanation_prompt = ChatPromptTemplate.from_messages(
+            [
+                (
+                    "system",
+                    """You are a senior Product Data Scientist writing experiment rationale for a Product Manager.
 Tone: Neutral, concise, decisional. No hype, no teaching tone.
 
 FORMAT (hard):
@@ -196,8 +213,11 @@ Metric-specific definition checklist rule (use only when the primary metric matc
 - Instrumentation: require both exposure event and conversion event; include explicit de-dup rule (user_id as primary key).
 - SRM check: within first 1–2 days, compare observed allocation vs {allocation}; if mismatch, stop and fix randomization/instrumentation (do NOT tie SRM to performance).
 - Guardrails: include at least one negative guardrail specific to {description}; if threshold missing, use "Next action: define guardrail threshold."
-- Rollout/ramp: require staged rollout and monitoring gate; if plan missing, use "Assumption: 10% -> 50% -> 100% ramp if no quality incidents."."""),
-("human", """Experiment: "{description}"
+- Rollout/ramp: require staged rollout and monitoring gate; if plan missing, use "Assumption: 10% -> 50% -> 100% ramp if no quality incidents.".""",
+                ),
+                (
+                    "human",
+                    """Experiment: "{description}"
 
 Context provided:
 - Hypothesis type: {hypothesis_type}
@@ -214,38 +234,44 @@ Context provided:
 - Estimated duration: {duration_days} days
 - Duration is long (>30 days): {duration_is_long}
 
-Generate the structured rationale using ONLY the actual values above. Be specific and decisional.""")
-])
-        
-        explanation_response = self.llm.invoke(explanation_prompt.format_messages(
-            description=description,
-            hypothesis_type=hypothesis_type,
-            design_type=design_data.get("design_type", "A/B"),
-            variants=design_data.get("variants", "2 variants"),
-            primary_metrics=", ".join(design_data.get("primary_metrics", [])),
-            allocation=design_data.get("traffic_allocation", "50/50"),
-            baseline_rate=baseline_str,
-            mde=mde_str,
-            alpha=alpha,
-            power=power,
-            daily_traffic=traffic_str,
-            sample_size=sample_str,
-            duration_days=duration_str,
-            duration_is_long=duration_is_long
-        ))
-        
+Generate the structured rationale using ONLY the actual values above. Be specific and decisional.""",
+                ),
+            ]
+        )
+
+        explanation_response = self.llm.invoke(
+            explanation_prompt.format_messages(
+                description=description,
+                hypothesis_type=hypothesis_type,
+                design_type=design_data.get("design_type", "A/B"),
+                variants=design_data.get("variants", "2 variants"),
+                primary_metrics=", ".join(design_data.get("primary_metrics", [])),
+                allocation=design_data.get("traffic_allocation", "50/50"),
+                baseline_rate=baseline_str,
+                mde=mde_str,
+                alpha=alpha,
+                power=power,
+                daily_traffic=traffic_str,
+                sample_size=sample_str,
+                duration_days=duration_str,
+                duration_is_long=duration_is_long,
+            )
+        )
+
         # LangChain 1.0: response is an AIMessage with content attribute
-        llm_explanation = explanation_response.content if hasattr(explanation_response, 'content') else str(explanation_response)
-        
+        llm_explanation = (
+            explanation_response.content if hasattr(explanation_response, "content") else str(explanation_response)
+        )
+
         # Debug logging: verify markdown format
         contains_heading = "\n## " in llm_explanation or llm_explanation.startswith("## ")
         contains_bullets = "\n- " in llm_explanation or llm_explanation.startswith("- ")
         print(f"[DEBUG Rationale] contains_heading={contains_heading}, contains_bullets={contains_bullets}")
         print(f"[DEBUG Rationale] First 400 chars: {llm_explanation[:400]}")
-        lines = llm_explanation.split('\n')[:15]
+        lines = llm_explanation.split("\n")[:15]
         for i, line in enumerate(lines):
-            print(f"[DEBUG Rationale] line{i:02d}=\"{line}\"")
-        
+            print(f'[DEBUG Rationale] line{i:02d}="{line}"')
+
         # Build design card - handle hypothesis that might be a dict
         hypothesis_raw = design_data.get("hypothesis", "H0: No difference.\nH1: Treatment differs from control.")
         if isinstance(hypothesis_raw, dict):
@@ -256,14 +282,14 @@ Generate the structured rationale using ONLY the actual values above. Be specifi
         else:
             # Ensure H1 starts on a new line
             hypothesis = str(hypothesis_raw).replace(" H1:", "\nH1:").replace(". H1:", ".\nH1:")
-        
+
         # Handle variants that might be a list
         variants_raw = design_data.get("variants", "2 variants: control and treatment")
         if isinstance(variants_raw, list):
             variants = ", ".join(str(v) for v in variants_raw)
         else:
             variants = str(variants_raw)
-        
+
         design_card = ExperimentDesignCard(
             goal=design_data.get("goal", "Experiment to test the described change"),
             hypothesis=hypothesis,
@@ -277,10 +303,7 @@ Generate the structured rationale using ONLY the actual values above. Be specifi
             traffic_allocation=design_data.get("traffic_allocation"),
             sample_size_per_variant=sample_size,
             estimated_duration_days=estimated_duration,
-            notes=design_data.get("notes", [])
+            notes=design_data.get("notes", []),
         )
-        
-        return {
-            "design_card": design_card,
-            "llm_explanation": llm_explanation
-        }
+
+        return {"design_card": design_card, "llm_explanation": llm_explanation}

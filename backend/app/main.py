@@ -1,13 +1,13 @@
 """FastAPI main application."""
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import experiment_design, analysis_ab_test, analysis_causal, chat_agent
+
+from app.api import analysis_ab_test, analysis_causal, chat_agent, experiment_design
 from app.core.config import settings
 
 app = FastAPI(
-    title="Growth Experiment Copilot",
-    description="AI-powered experiment design and A/B test analysis",
-    version="0.1.0"
+    title="Growth Experiment Copilot", description="AI-powered experiment design and A/B test analysis", version="0.1.0"
 )
 
 # CORS middleware for frontend
@@ -15,7 +15,7 @@ app = FastAPI(
 allowed_origins = [
     "http://localhost:3000",  # Local development
     "http://localhost:3001",  # Alternative local port
-    settings.FRONTEND_URL,     # Production frontend (from env var)
+    settings.FRONTEND_URL,  # Production frontend (from env var)
 ]
 
 # Also allow all Vercel preview deployments
@@ -45,8 +45,8 @@ async def root():
             "agent_chat": f"{settings.API_V1_PREFIX}/agent-chat",
             "experiment_design": f"{settings.API_V1_PREFIX}/experiment-design",
             "analyze_ab_test": f"{settings.API_V1_PREFIX}/analyze-ab-test",
-            "analyze_causal": f"{settings.API_V1_PREFIX}/analyze-causal"
-        }
+            "analyze_causal": f"{settings.API_V1_PREFIX}/analyze-causal",
+        },
     }
 
 
@@ -54,5 +54,3 @@ async def root():
 async def health():
     """Health check endpoint."""
     return {"status": "healthy"}
-
-

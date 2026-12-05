@@ -1,11 +1,13 @@
 services:
   - type: web
     name: growth-experiment-copilot-backend
-    env: python
+    runtime: python
     region: oregon
     plan: free
-    buildCommand: "pip install -r backend/requirements.txt"
-    startCommand: "cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    rootDir: backend
+    buildCommand: "pip install uv && uv sync --frozen --no-dev"
+    startCommand: "uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /health
     envVars:
       - key: OPENAI_API_KEY
         sync: false
@@ -16,5 +18,4 @@ services:
       - key: FRONTEND_URL
         sync: false
       - key: PYTHON_VERSION
-        value: "3.11.0"
-
+        value: "3.12.8"
