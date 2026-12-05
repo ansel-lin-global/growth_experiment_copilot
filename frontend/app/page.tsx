@@ -1,125 +1,84 @@
 import Link from 'next/link'
+import { Card } from '@/components/ui'
+
+const tools = [
+  {
+    href: '/agent',
+    title: 'Agent Chat',
+    body: 'Describe an idea or paste results in plain language. The agent picks the right tool and asks for anything missing.',
+    cta: 'Start a chat',
+  },
+  {
+    href: '/experiment-design',
+    title: 'Experiment Design',
+    body: 'Turn a hypothesis into a blueprint: metrics, variants, randomization, sample size per arm and run time.',
+    cta: 'Design an experiment',
+  },
+  {
+    href: '/analysis',
+    title: 'Results Analysis',
+    body: 'A/B tests with confidence intervals, p-values and SRM checks, or Difference-in-Differences for non-randomized rollouts.',
+    cta: 'Analyze results',
+  },
+]
+
+const facts = [
+  ['Two-proportion z-test', 'Score-method CI for treatment − control'],
+  ['Sample Ratio Mismatch', 'χ² check against the expected split, flagged first'],
+  ['Difference-in-Differences', 'No CI or p-value invented when variance is unknown'],
+  ['Same numbers everywhere', 'Chat and forms call one deterministic stats engine'],
+]
 
 export default function Home() {
   return (
-    <div className="min-h-screen relative flex flex-col justify-center items-center overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 relative z-10 w-full">
-        {/* Hero Section */}
-        <div className="text-center mb-20 animate-fade-in">
-          <h1 className="text-5xl md:text-7xl font-bold text-white mb-8 tracking-tight leading-[1.1]">
-            Decisions Engineered <br />
-            <span className="text-gradient-magma">By Causality.</span>
-          </h1>
-
-          <p className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed mb-12">
-            A precision copilot for PM and Marketing teams. Turn growth experiments into
-            mathematically proven strategies with AI-driven design and analysis.
-          </p>
-        </div>
-
-        {/* Feature Cards */}
-        <div className="grid md:grid-cols-3 gap-6 max-w-7xl mx-auto">
+    <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-20">
+      <section className="max-w-3xl">
+        <h1 className="text-[28px] leading-[1.3] font-bold sm:text-4xl sm:leading-[1.4]">
+          Design, analyze and defend growth experiments.
+        </h1>
+        <p className="mt-4 text-lg">
+          A copilot for PMs and marketers. Deterministic statistics for every number, with an LLM to plan the test and
+          explain the result in plain words.
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
           <Link
             href="/agent"
-            className="group block p-8 surface-card rounded-xl relative overflow-hidden"
+            className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-bold text-on-primary transition-colors hover:bg-primary-pressed"
           >
-            <div className="absolute top-0 right-0 w-32 h-32 bg-fuchsia-500/10 blur-[60px] rounded-full group-hover:bg-fuchsia-500/20 transition-all" />
-
-            <div className="relative z-10">
-              <div className="flex items-center mb-6">
-                <div className="w-12 h-12 bg-slate-800 border border-slate-700 rounded-lg flex items-center justify-center mr-4 group-hover:border-fuchsia-500/50 transition-colors">
-                  <svg className="w-6 h-6 text-fuchsia-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-                  </svg>
-                </div>
-                <h2 className="text-xl font-semibold text-slate-100 group-hover:text-white transition-colors">
-                  Agent Chat
-                </h2>
-              </div>
-
-              <p className="text-slate-400 text-sm leading-relaxed mb-6 group-hover:text-slate-300 transition-colors">
-                Interact with our AI agent to brainstorm ideas, design experiments, and interpret results through natural language conversation.
-              </p>
-
-              <div className="flex items-center text-sm font-medium text-fuchsia-400 group-hover:text-fuchsia-300 transition-colors">
-                <span>Start Chatting</span>
-                <svg className="w-4 h-4 ml-2 transform group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-                </svg>
-              </div>
-            </div>
+            Open Agent Chat
           </Link>
-
-          <Link
-            href="/experiment-design"
-            className="group block p-8 surface-card rounded-xl relative overflow-hidden"
-          >
-            <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 blur-[60px] rounded-full group-hover:bg-purple-500/20 transition-all" />
-
-            <div className="relative z-10">
-              <div className="flex items-center mb-6">
-                <div className="w-12 h-12 bg-slate-800 border border-slate-700 rounded-lg flex items-center justify-center mr-4 group-hover:border-purple-500/50 transition-colors">
-                  <svg className="w-6 h-6 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                  </svg>
-                </div>
-                <h2 className="text-xl font-semibold text-slate-100 group-hover:text-white transition-colors">
-                  Experiment Design
-                </h2>
-              </div>
-
-              <p className="text-slate-400 text-sm leading-relaxed mb-6 group-hover:text-slate-300 transition-colors">
-                Generate statistically robust designs. Get sample size calculations, hypothesis formulation, and control group recommendations.
-              </p>
-
-              <div className="flex items-center text-sm font-medium text-purple-400 group-hover:text-purple-300 transition-colors">
-                <span>Start Designing</span>
-                <svg className="w-4 h-4 ml-2 transform group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-                </svg>
-              </div>
-            </div>
-          </Link>
-
           <Link
             href="/analysis"
-            className="group block p-8 surface-card rounded-xl relative overflow-hidden"
+            className="inline-flex h-10 items-center rounded-md bg-surface-soft px-4 text-sm font-bold text-ink transition-colors hover:bg-hairline-soft"
           >
-            <div className="absolute top-0 right-0 w-32 h-32 bg-rose-500/10 blur-[60px] rounded-full group-hover:bg-rose-500/20 transition-all" />
-
-            <div className="relative z-10">
-              <div className="flex items-center mb-6">
-                <div className="w-12 h-12 bg-slate-800 border border-slate-700 rounded-lg flex items-center justify-center mr-4 group-hover:border-rose-500/50 transition-colors">
-                  <svg className="w-6 h-6 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                </div>
-                <h2 className="text-xl font-semibold text-slate-100 group-hover:text-white transition-colors">
-                  Results Analysis
-                </h2>
-              </div>
-
-              <p className="text-slate-400 text-sm leading-relaxed mb-6 group-hover:text-slate-300 transition-colors">
-                Upload results for causal analysis. Get confidence intervals, impact estimation, and AI-generated insights.
-              </p>
-
-              <div className="flex items-center text-sm font-medium text-rose-400 group-hover:text-rose-300 transition-colors">
-                <span>Analyze Data</span>
-                <svg className="w-4 h-4 ml-2 transform group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-                </svg>
-              </div>
-            </div>
+            Analyze an A/B test
           </Link>
         </div>
+      </section>
 
-        {/* Footer info */}
-        <div className="mt-24 text-center border-t border-white/5 pt-8">
-          <p className="text-slate-600 font-mono text-xs tracking-wider uppercase">
-            System Status: <span className="text-purple-500">Online</span> • v2.0 Causal Engine
-          </p>
-        </div>
-      </div>
+      <section className="mt-16 grid gap-4 md:grid-cols-3">
+        {tools.map((t) => (
+          <Link key={t.href} href={t.href} className="group">
+            <Card className="flex h-full flex-col p-6 transition-colors group-hover:border-ink">
+              <h2 className="text-lg font-semibold">{t.title}</h2>
+              <p className="mt-2 flex-1 text-[15px] leading-[1.71]">{t.body}</p>
+              <span className="mt-4 text-sm font-bold text-ink">{t.cta} →</span>
+            </Card>
+          </Link>
+        ))}
+      </section>
+
+      <section className="mt-20 border-t border-hairline pt-8">
+        <h2 className="text-xs font-bold text-mute uppercase">Statistical guardrails</h2>
+        <dl className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {facts.map(([term, desc]) => (
+            <div key={term}>
+              <dt className="font-semibold text-ink">{term}</dt>
+              <dd className="mt-1 text-sm">{desc}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </div>
   )
 }
