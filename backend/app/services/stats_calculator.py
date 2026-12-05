@@ -45,7 +45,8 @@ def calculate_sample_size_proportion(
     if effect_size == 0:
         return 1000  # Default fallback — cannot detect zero effect
 
-    std_effect = np.sqrt(baseline_rate * (1 - baseline_rate) + treatment_rate * (1 - treatment_rate))
+    # NormalIndPower expects Cohen-style d = delta / pooled SD, with pooled SD = sqrt((var0 + var1) / 2)
+    std_effect = np.sqrt((baseline_rate * (1 - baseline_rate) + treatment_rate * (1 - treatment_rate)) / 2)
 
     if std_effect == 0:
         return 1000  # Default fallback
@@ -126,13 +127,14 @@ def calculate_proportion_difference(
         p_value = 1.0
         warnings.append("Could not compute z-test. Defaulting p-value to 1.0.")
 
-    # Confidence interval for difference using 'score' method (more accurate than 'wald')
+    # CI for (treatment - control): statsmodels returns CI for count1/nobs1 - count2/nobs2,
+    # so treatment goes first. Uses the score method (more accurate than wald).
     try:
-        ci_lower, ci_upper = confint_proportions_2indep(x1, n1, x2, n2, alpha=alpha, method="score")
+        ci_lower, ci_upper = confint_proportions_2indep(x2, n2, x1, n1, alpha=alpha, method="score")
     except Exception:
         # Fallback to wald method if score fails
         try:
-            ci_lower, ci_upper = confint_proportions_2indep(x1, n1, x2, n2, alpha=alpha, method="wald")
+            ci_lower, ci_upper = confint_proportions_2indep(x2, n2, x1, n1, alpha=alpha, method="wald")
         except Exception:
             # Ultimate fallback
             se = np.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2) if n1 > 0 and n2 > 0 else 0

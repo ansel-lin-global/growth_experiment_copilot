@@ -153,3 +153,17 @@ def test_check_sample_ratio_mismatch():
     has_srm, p_value, message = check_sample_ratio_mismatch(observed_counts=observed_counts)
 
     assert not has_srm
+
+
+def test_proportion_ci_contains_point_estimate():
+    """Regression: CI must be for (treatment - control), same sign as the point estimate."""
+    abs_diff, _, (ci_lower, ci_upper), _, _ = calculate_proportion_difference(n1=10_000, x1=500, n2=10_000, x2=600)
+    assert abs_diff == pytest.approx(0.01)
+    assert ci_lower < abs_diff < ci_upper
+    assert ci_lower > 0
+
+
+def test_sample_size_matches_textbook_formula():
+    """Regression: n = (z_a/2 + z_b)^2 (p0 q0 + p1 q1) / delta^2 ~= 3841 for p0=0.10, p1=0.12."""
+    n = calculate_sample_size_proportion(baseline_rate=0.1, minimum_detectable_effect=0.2)
+    assert n == pytest.approx(3841, abs=5)
