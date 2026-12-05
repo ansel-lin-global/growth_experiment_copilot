@@ -9,7 +9,6 @@ const code = Source_Code_Pro({ subsets: ['latin'], weight: ['400', '500'], varia
 export const metadata: Metadata = {
   title: 'Growth Experiment Copilot',
   description: 'AI-powered experiment design and A/B test analysis',
-  icons: { icon: '/favicon.png' },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
