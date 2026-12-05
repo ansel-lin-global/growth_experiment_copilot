@@ -1,6 +1,50 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/* Migrated from tailwind.config.ts (Tailwind v3) */
+@theme {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-slate-950: #020617;
+  --color-slate-900: #0f172a;
+  --color-slate-800: #1e293b;
+  --color-slate-700: #334155;
+  --color-slate-400: #94a3b8;
+  --color-purple-500: #8b5cf6;
+  --color-purple-600: #7c3aed;
+  --color-purple-900: #4c1d95;
+  --color-rose-500: #f43f5e;
+  --color-rose-600: #e11d48;
+  --color-rose-900: #881337;
+  --color-fuchsia-500: #d946ef;
+  --color-rosegold-50: #fdf8f6;
+  --color-rosegold-100: #f9ebe6;
+  --color-rosegold-200: #f3d5cc;
+  --color-rosegold-300: #e8b4a6;
+  --color-rosegold-400: #d4907d;
+  --color-rosegold-500: #c17a66;
+  --color-rosegold-600: #a8604e;
+  --color-rosegold-700: #8a4d3f;
+  --color-rosegold-800: #6d3d32;
+  --color-rosegold-900: #5a3229;
+  --animate-fade-in: fadeIn 0.5s ease-out;
+  --animate-slow-pan: pan 20s linear infinite;
+  --shadow-glass: 0 0 20px rgba(0, 0, 0, 0.1) inset;
+  --shadow-surface: 0 1px 0 rgba(255, 255, 255, 0.1) inset;
+  --shadow-purple-glow: 0 0 15px rgba(124, 58, 237, 0.5);
+  --shadow-rose-glow: 0 0 15px rgba(225, 29, 72, 0.5);
+  @keyframes fadeIn {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pan {
+    0% { background-position: 0% 0%; }
+    100% { background-position: 100% 100%; }
+  }
+}
+
+@utility bg-gradient-radial {
+  background-image: radial-gradient(var(--tw-gradient-stops));
+}
 
 :root {
   --background: #0B0F19;
@@ -202,11 +246,6 @@ textarea:-ms-input-placeholder {
   opacity: 1;
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-}
 
 /* Prose list styling - override Tailwind reset to show bullet markers */
 .prose ul {
