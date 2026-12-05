@@ -11,18 +11,14 @@ import re
 from typing import Any
 
 from langchain_openai import ChatOpenAI
+from pydantic import ValidationError
 
 from app.core.config import settings
+from app.models.analysis_inputs import DiDDataPoint, VariantData
 from app.models.chat_agent import ChatMessage
 from app.services.agent_experiment_design import ExperimentDesignAgent
 from app.services.agent_report_writer import ReportWriterAgent
-from app.services.causal_analyzer import calculate_did
-from app.services.stats_calculator import (
-    calculate_proportion_difference,
-    calculate_sample_size_proportion,
-    check_sample_ratio_mismatch,
-    estimate_experiment_duration,
-)
+from app.services.analysis import analyze_ab_test, analyze_did, plan_sample_size
 
 # System prompt for intent detection and orchestration
 ORCHESTRATOR_SYSTEM_PROMPT = """You are the Growth Experiment Agent, an AI assistant specialized in helping product managers, marketers, and data analysts with experiment design and analysis.
@@ -350,46 +346,16 @@ class GrowthExperimentAgent:
         if daily_traffic is not None:
             daily_traffic = int(daily_traffic)
 
-        # Calculate sample size if we have the parameters
-        sample_size = None
-        estimated_duration = None
-
-        if baseline_rate is not None and mde is not None:
-            try:
-                sample_size = calculate_sample_size_proportion(
-                    baseline_rate=baseline_rate,
-                    minimum_detectable_effect=mde,
-                    alpha=alpha,
-                    power=power,
-                    effect_type="relative",
-                )
-
-                if daily_traffic is not None and daily_traffic > 0:
-                    estimated_duration = estimate_experiment_duration(
-                        sample_size_per_variant=sample_size, num_variants=2, expected_daily_traffic=daily_traffic
-                    )
-            except Exception:
-                # Fallback: simple formula if statsmodels fails
-                try:
-                    import math
-
-                    p0 = baseline_rate
-                    p1 = p0 * (1 + mde)
-                    z_alpha = 1.96
-                    z_beta = 0.84
-                    pooled_p = (p0 + p1) / 2
-                    n = (
-                        (
-                            z_alpha * math.sqrt(2 * pooled_p * (1 - pooled_p))
-                            + z_beta * math.sqrt(p0 * (1 - p0) + p1 * (1 - p1))
-                        )
-                        ** 2
-                    ) / ((p1 - p0) ** 2)
-                    sample_size = int(math.ceil(n))
-                    if daily_traffic is not None and daily_traffic > 0:
-                        estimated_duration = int(math.ceil(sample_size * 2 / daily_traffic))
-                except Exception:
-                    pass  # Truly cannot compute
+        try:
+            sample_size, estimated_duration = plan_sample_size(
+                baseline_rate=baseline_rate,
+                minimum_detectable_effect=mde,
+                alpha=alpha,
+                power=power,
+                expected_daily_traffic=daily_traffic,
+            )
+        except Exception:
+            sample_size, estimated_duration = None, None
 
         # Use experiment design agent for structured output
         try:
@@ -479,166 +445,52 @@ class GrowthExperimentAgent:
             }
 
         try:
-            # Compute metrics and comparisons
-            variant_results = []
+            # Normalize loosely-structured LLM extraction into validated inputs
+            parsed = []
             for v in variants:
-                # Guard: skip if variant is not a dict (LLM extraction error)
                 if not isinstance(v, dict):
                     continue
-
-                users = int(v.get("users", 0) or 0)
-                clicks = v.get("clicks")
-                if clicks is not None:
-                    clicks = int(clicks)
-                # Handle various key names for conversions/orders
                 orders = v.get("orders") or v.get("conversions") or v.get("converts")
-                if orders is not None:
-                    orders = int(orders)
-                revenue = v.get("revenue")
-                if revenue is not None:
-                    revenue = float(revenue)
+                try:
+                    parsed.append(
+                        VariantData(
+                            name=v.get("name", "unknown"),
+                            users=int(v.get("users", 0) or 0),
+                            clicks=int(v["clicks"]) if v.get("clicks") is not None else None,
+                            orders=int(orders) if orders is not None else None,
+                            revenue=float(v["revenue"]) if v.get("revenue") is not None else None,
+                        )
+                    )
+                except (ValidationError, TypeError, ValueError):
+                    continue
 
-                ctr = (clicks / users) if clicks is not None and users > 0 else None
-                cvr = (orders / users) if orders is not None and users > 0 else None
-                arpu = (revenue / users) if revenue is not None and users > 0 else None
-
-                variant_results.append(
-                    {
-                        "name": v.get("name", "unknown"),
-                        "users": users,
-                        "clicks": clicks,
-                        "orders": orders,
-                        "revenue": revenue,
-                        "ctr": ctr,
-                        "cvr": cvr,
-                        "arpu": arpu,
-                    }
-                )
-
-            if len(variant_results) < 2:
+            if len(parsed) < 2:
                 return {
                     "reply": "I couldn't extract valid variant data. Please provide structured data like: control users=1000, orders=50, revenue=5000; treatment users=1000, orders=65, revenue=6000",
                     "detected_intent": "clarification_needed",
                     "extra": {"missing_info": ["variants"]},
                 }
 
-            # Find control variant
-            control = next((v for v in variant_results if v["name"].lower() == "control"), variant_results[0])
+            result = analyze_ab_test(parsed, metric_type, params.get("expected_allocation"))
+            variant_results = [v.model_dump() for v in result.variants]
+            comparisons = [c.model_dump() for c in result.comparisons]
+            warnings = result.warnings
 
-            # Calculate comparisons
-            comparisons = []
-            warnings = []
-
-            for treatment in variant_results:
-                if treatment["name"] == control["name"]:
-                    continue
-
-                if metric_type == "ctr" and treatment.get("clicks") is not None and control.get("clicks") is not None:
-                    abs_diff, rel_uplift, (ci_lower, ci_upper), p_value, stat_warnings = (
-                        calculate_proportion_difference(
-                            n1=control["users"], x1=control["clicks"], n2=treatment["users"], x2=treatment["clicks"]
-                        )
-                    )
-                    if stat_warnings:
-                        warnings.extend(stat_warnings)
-                    metric_name = "CTR"
-                elif metric_type == "cvr" and treatment.get("orders") is not None and control.get("orders") is not None:
-                    abs_diff, rel_uplift, (ci_lower, ci_upper), p_value, stat_warnings = (
-                        calculate_proportion_difference(
-                            n1=control["users"], x1=control["orders"], n2=treatment["users"], x2=treatment["orders"]
-                        )
-                    )
-                    if stat_warnings:
-                        warnings.extend(stat_warnings)
-                    metric_name = "CVR"
-                elif (
-                    metric_type == "revenue_per_user"
-                    and treatment.get("revenue") is not None
-                    and control.get("revenue") is not None
-                ):
-                    # RPU = Revenue Per User (currency metric, not a proportion)
-                    control_rpu = control["revenue"] / control["users"] if control["users"] > 0 else 0
-                    treatment_rpu = treatment["revenue"] / treatment["users"] if treatment["users"] > 0 else 0
-
-                    abs_diff = treatment_rpu - control_rpu
-                    rel_uplift = (abs_diff / control_rpu * 100) if control_rpu > 0 else 0
-
-                    # Simplified CI for RPU using normal approximation
-                    # Variance estimate: Var(revenue/n) ≈ (revenue/n)^2 * (1/n) as rough proxy
-                    import math
-
-                    var_control = (control_rpu**2) / control["users"] if control["users"] > 0 else 0
-                    var_treatment = (treatment_rpu**2) / treatment["users"] if treatment["users"] > 0 else 0
-                    se = math.sqrt(var_control + var_treatment)
-
-                    z = 1.96
-                    ci_lower = abs_diff - z * se
-                    ci_upper = abs_diff + z * se
-
-                    # Simplified p-value
-                    if se > 0:
-                        from scipy import stats as scipy_stats
-
-                        z_stat = abs_diff / se
-                        p_value = 2 * (1 - scipy_stats.norm.cdf(abs(z_stat)))
-                    else:
-                        p_value = 1.0
-
-                    stat_warnings = []
-                    metric_name = "Revenue per User"
-                else:
-                    continue
-
-                comparisons.append(
-                    {
-                        "treatment_name": treatment["name"],
-                        "control_name": control["name"],
-                        "metric_name": metric_name,
-                        "absolute_difference": float(abs_diff),
-                        "relative_uplift_percent": float(rel_uplift),
-                        "p_value": float(p_value),
-                        "ci_lower": float(ci_lower),
-                        "ci_upper": float(ci_upper),
-                        "is_significant": bool(p_value < 0.05),
-                    }
-                )
-
-            # SRM check — must run BEFORE interpreting effects
-            expected_allocation = params.get("expected_allocation", None)
-            if expected_allocation is None:
-                # Default to equal allocation (50/50 for 2 variants)
-                expected_allocation = [1.0 / len(variant_results)] * len(variant_results)
-
-            observed_counts = [v["users"] for v in variant_results]
-            has_srm, srm_p_value, srm_message = check_sample_ratio_mismatch(
-                observed_counts=observed_counts, expected_ratios=expected_allocation
-            )
-
-            if has_srm:
-                # SRM takes priority — prepend to warnings
-                warnings.insert(
-                    0,
-                    f"⚠️ SRM WARNING: {srm_message} Allocation imbalance may invalidate this experiment. Investigate randomization before interpreting uplift.",
-                )
-
-            # Check sample size
-            min_users = min(v["users"] for v in variant_results)
-            if min_users < settings.MIN_SAMPLE_SIZE_WARNING:
-                warnings.append(f"Low sample size detected (minimum {min_users} users). Results may not be reliable.")
-
-            # Generate report using ReportWriterAgent
             llm_report = self.report_writer.write_ab_test_report(
-                variant_results=variant_results, comparisons=comparisons, warnings=warnings, primary_metric=metric_type
+                variant_results=variant_results,
+                comparisons=comparisons,
+                warnings=warnings,
+                trade_off_notes=result.trade_off_notes,
+                primary_metric=metric_type,
             )
 
-            # Format Chinese response
             reply = self._format_ab_test_response(variant_results, comparisons, warnings, llm_report)
 
             return {
                 "reply": reply,
                 "detected_intent": "ab_test_analysis",
                 "extra": {
-                    "tool_used": "stats_calculator + ReportWriterAgent",
+                    "tool_used": "analysis + ReportWriterAgent",
                     "comparisons": comparisons,
                     "warnings": warnings,
                 },
@@ -682,30 +534,15 @@ class GrowthExperimentAgent:
             else:
                 metric_type = "proportion"  # Safe default
 
-            # Calculate rates
-            if metric_type == "proportion":
-                treatment_pre = treatment_pre_outcome / treatment_pre_users if treatment_pre_users > 0 else 0
-                treatment_post = treatment_post_outcome / treatment_post_users if treatment_post_users > 0 else 0
-                control_pre = control_pre_outcome / control_pre_users if control_pre_users > 0 else 0
-                control_post = control_post_outcome / control_post_users if control_post_users > 0 else 0
-            else:
-                treatment_pre = treatment_pre_outcome
-                treatment_post = treatment_post_outcome
-                control_pre = control_pre_outcome
-                control_post = control_post_outcome
-
-            # Calculate DiD
-            did_results = calculate_did(
-                treatment_pre=treatment_pre,
-                treatment_post=treatment_post,
-                control_pre=control_pre,
-                control_post=control_post,
-                treatment_pre_n=treatment_pre_users,
-                treatment_post_n=treatment_post_users,
-                control_pre_n=control_pre_users,
-                control_post_n=control_post_users,
-                metric_type=metric_type,
-            )
+            # Proportion: outcome is an event count. Mean: outcome is the per-user mean.
+            cells = [
+                ("treatment", "pre", treatment_pre_users, treatment_pre_outcome),
+                ("treatment", "post", treatment_post_users, treatment_post_outcome),
+                ("control", "pre", control_pre_users, control_pre_outcome),
+                ("control", "post", control_post_users, control_post_outcome),
+            ]
+            points = [DiDDataPoint(group=g, period=t, users=int(n), outcome=float(y)) for g, t, n, y in cells]
+            did_results = analyze_did(points, metric_type).model_dump()
 
             # Generate report
             llm_report = self.report_writer.write_did_report(did_results)
@@ -717,7 +554,7 @@ class GrowthExperimentAgent:
                 "reply": reply,
                 "detected_intent": "causal_analysis",
                 "extra": {
-                    "tool_used": "causal_analyzer + ReportWriterAgent",
+                    "tool_used": "analysis + ReportWriterAgent",
                     "did_estimate": did_results.get("did_estimate"),
                     "p_value": did_results.get("p_value"),
                 },
