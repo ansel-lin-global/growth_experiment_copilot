@@ -5,24 +5,23 @@ This module provides the main orchestration logic for the Growth Experiment Agen
 It determines user intent, collects required information, and routes to the
 appropriate analysis service.
 """
-from typing import Dict, Any, List, Optional, Tuple
 import json
 import re
+from typing import Any
+
 from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
 
 from app.core.config import settings
 from app.models.chat_agent import ChatMessage
 from app.services.agent_experiment_design import ExperimentDesignAgent
 from app.services.agent_report_writer import ReportWriterAgent
-from app.services.stats_calculator import (
-    calculate_sample_size_proportion,
-    calculate_proportion_difference,
-    estimate_experiment_duration,
-    check_sample_ratio_mismatch
-)
 from app.services.causal_analyzer import calculate_did
-
+from app.services.stats_calculator import (
+    calculate_proportion_difference,
+    calculate_sample_size_proportion,
+    check_sample_ratio_mismatch,
+    estimate_experiment_duration,
+)
 
 # System prompt for intent detection and orchestration
 ORCHESTRATOR_SYSTEM_PROMPT = """You are the Growth Experiment Agent, an AI assistant specialized in helping product managers, marketers, and data analysts with experiment design and analysis.
@@ -153,7 +152,7 @@ class GrowthExperimentAgent:
         self.experiment_design_agent = ExperimentDesignAgent()
         self.report_writer = ReportWriterAgent()
     
-    def _format_messages_for_llm(self, messages: List[ChatMessage]) -> str:
+    def _format_messages_for_llm(self, messages: list[ChatMessage]) -> str:
         """Format conversation history for the LLM prompt."""
         formatted = []
         for msg in messages:
@@ -165,7 +164,7 @@ class GrowthExperimentAgent:
             formatted.append(f"{role_label}: {msg.content}")
         return "\n".join(formatted)
     
-    def _parse_llm_response(self, content: str) -> Dict[str, Any]:
+    def _parse_llm_response(self, content: str) -> dict[str, Any]:
         """Parse JSON response from LLM, handling markdown code blocks."""
         original_content = content
         
@@ -226,7 +225,7 @@ class GrowthExperimentAgent:
                 "greeting_response": "Hello! I'm the Growth Experiment Agent. I can help you design experiments, analyze A/B test results, or perform causal analysis. How can I assist you today?"
             }
     
-    async def process_message(self, messages: List[ChatMessage]) -> Dict[str, Any]:
+    async def process_message(self, messages: list[ChatMessage]) -> dict[str, Any]:
         """
         Process user messages and generate appropriate response.
         
@@ -286,7 +285,7 @@ class GrowthExperimentAgent:
                 "extra": {"reasoning": "Unable to determine specific intent"}
             }
     
-    async def _detect_intent_and_extract(self, messages: List[ChatMessage]) -> Dict[str, Any]:
+    async def _detect_intent_and_extract(self, messages: list[ChatMessage]) -> dict[str, Any]:
         """Detect intent and extract parameters from conversation."""
         try:
             conversation_history = self._format_messages_for_llm(messages)
@@ -317,7 +316,7 @@ class GrowthExperimentAgent:
                 "greeting_response": "Hello! I'm the Growth Experiment Agent. I can help you design experiments, analyze A/B test results, or perform causal analysis. How can I assist you today?"
             }
     
-    async def _handle_experiment_design(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_experiment_design(self, params: dict[str, Any]) -> dict[str, Any]:
         """Handle experiment design request."""
         description = params.get("description", "")
         baseline_rate = params.get("baseline_rate")
@@ -367,7 +366,7 @@ class GrowthExperimentAgent:
                         num_variants=2,
                         expected_daily_traffic=daily_traffic
                     )
-            except Exception as e:
+            except Exception:
                 # Fallback: simple formula if statsmodels fails
                 try:
                     import math
@@ -416,7 +415,7 @@ class GrowthExperimentAgent:
                 "extra": {"error": str(e)}
             }
     
-    async def _handle_ab_test_analysis(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_ab_test_analysis(self, params: dict[str, Any]) -> dict[str, Any]:
         """Handle A/B test analysis request."""
         variants = params.get("variants", [])
         metric_type_raw = params.get("metric_type", "cvr")
@@ -636,7 +635,7 @@ class GrowthExperimentAgent:
                 "extra": {"error": str(e)}
             }
     
-    async def _handle_causal_analysis(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_causal_analysis(self, params: dict[str, Any]) -> dict[str, Any]:
         """Handle causal/DiD analysis request."""
         try:
             # Extract DiD parameters
@@ -709,9 +708,9 @@ class GrowthExperimentAgent:
     
     def _format_experiment_design_response(
         self, 
-        result: Dict[str, Any], 
-        sample_size: Optional[int],
-        estimated_duration: Optional[int]
+        result: dict[str, Any], 
+        sample_size: int | None,
+        estimated_duration: int | None
     ) -> str:
         """Format experiment design result into English response."""
         design_card = result.get("design_card")
@@ -729,7 +728,7 @@ class GrowthExperimentAgent:
                 response_parts.append(f"- **Primary Metrics**: {', '.join(design_card.primary_metrics)}\n")
             
             if sample_size:
-                response_parts.append(f"\n## 📊 Sample Size Estimation\n\n")
+                response_parts.append("\n## 📊 Sample Size Estimation\n\n")
                 response_parts.append(f"- **Required users per variant**: {sample_size:,}\n")
             
             if estimated_duration:
@@ -749,7 +748,7 @@ class GrowthExperimentAgent:
                     )
                 ]
                 if filtered_notes:
-                    response_parts.append(f"\n## ⚠️ Important Notes\n\n")
+                    response_parts.append("\n## ⚠️ Important Notes\n\n")
                 for note in filtered_notes:
                     response_parts.append(f"- {note}\n")
         
@@ -764,9 +763,9 @@ class GrowthExperimentAgent:
     
     def _format_ab_test_response(
         self,
-        variant_results: List[Dict[str, Any]],
-        comparisons: List[Dict[str, Any]],
-        warnings: List[str],
+        variant_results: list[dict[str, Any]],
+        comparisons: list[dict[str, Any]],
+        warnings: list[str],
         llm_report: str
     ) -> str:
         """Format A/B test analysis response.
@@ -782,7 +781,7 @@ class GrowthExperimentAgent:
     
     def _format_causal_response(
         self,
-        did_results: Dict[str, Any],
+        did_results: dict[str, Any],
         llm_report: str
     ) -> str:
         """Format causal analysis into English response."""

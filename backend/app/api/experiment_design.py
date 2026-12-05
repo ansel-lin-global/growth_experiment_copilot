@@ -1,12 +1,9 @@
 """API endpoint for experiment design."""
 from fastapi import APIRouter, HTTPException
+
 from app.models.experiment_design import ExperimentDesignRequest, ExperimentDesignResponse
 from app.services.agent_experiment_design import ExperimentDesignAgent
-from app.services.stats_calculator import (
-    calculate_sample_size_proportion,
-    estimate_experiment_duration
-)
-from app.core.config import settings
+from app.services.stats_calculator import calculate_sample_size_proportion, estimate_experiment_duration
 
 router = APIRouter()
 

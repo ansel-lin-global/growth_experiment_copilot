@@ -1,5 +1,6 @@
 """Pydantic models for analysis response outputs."""
-from typing import List, Optional, Dict, Any
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -7,13 +8,13 @@ class VariantResult(BaseModel):
     """Results for a single variant."""
     name: str
     users: int
-    clicks: Optional[int] = None
-    orders: Optional[int] = None
-    revenue: Optional[float] = None
-    ctr: Optional[float] = None
-    cvr: Optional[float] = None
-    arpu: Optional[float] = None  # Revenue per user
-    aov: Optional[float] = None   # Average order value (revenue / orders)
+    clicks: int | None = None
+    orders: int | None = None
+    revenue: float | None = None
+    ctr: float | None = None
+    cvr: float | None = None
+    arpu: float | None = None  # Revenue per user
+    aov: float | None = None   # Average order value (revenue / orders)
 
 
 class ComparisonResult(BaseModel):
@@ -31,9 +32,9 @@ class ComparisonResult(BaseModel):
 
 class ABTestAnalysisResponse(BaseModel):
     """Response model for A/B test analysis."""
-    structured_results: Dict[str, Any] = Field(..., description="Structured numeric results")
+    structured_results: dict[str, Any] = Field(..., description="Structured numeric results")
     llm_report_markdown: str = Field(..., description="Human-friendly markdown report from LLM")
-    warnings: List[str] = Field(default_factory=list, description="Warnings about sample size, power, etc.")
+    warnings: list[str] = Field(default_factory=list, description="Warnings about sample size, power, etc.")
 
 
 class DiDResult(BaseModel):
@@ -45,9 +46,9 @@ class DiDResult(BaseModel):
     pre_difference: float
     post_difference: float
     did_estimate: float
-    ci_lower: Optional[float] = None
-    ci_upper: Optional[float] = None
-    p_value: Optional[float] = None
+    ci_lower: float | None = None
+    ci_upper: float | None = None
+    p_value: float | None = None
     metric_type: str = "proportion"
 
 
@@ -62,12 +63,12 @@ class UpliftBucket(BaseModel):
     bucket_name: str
     average_predicted_uplift: float
     fraction_of_users: float
-    estimated_incremental_conversions: Optional[float] = None
+    estimated_incremental_conversions: float | None = None
 
 
 class CausalUpliftResponse(BaseModel):
     """Response model for uplift causal analysis."""
-    numeric_results: Dict[str, Any] = Field(..., description="Uplift modeling results")
+    numeric_results: dict[str, Any] = Field(..., description="Uplift modeling results")
     llm_report_markdown: str
 
 

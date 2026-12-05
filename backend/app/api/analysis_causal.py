@@ -1,9 +1,10 @@
 """API endpoint for causal analysis (DiD and uplift)."""
 from fastapi import APIRouter, HTTPException
+
 from app.models.analysis_inputs import CausalAnalysisRequest
 from app.models.analysis_outputs import CausalDiDResponse, CausalUpliftResponse, DiDResult
-from app.services.causal_analyzer import calculate_did, calculate_uplift_model
 from app.services.agent_report_writer import ReportWriterAgent
+from app.services.causal_analyzer import calculate_did, calculate_uplift_model
 
 router = APIRouter()
 

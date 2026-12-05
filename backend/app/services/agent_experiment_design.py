@@ -1,8 +1,9 @@
 """LangChain agent for experiment design reasoning."""
-from typing import Dict, Any
-from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
 import json
+from typing import Any
+
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_openai import ChatOpenAI
 
 from app.core.config import settings
 from app.models.experiment_design import ExperimentDesignCard
@@ -29,7 +30,7 @@ class ExperimentDesignAgent:
         expected_daily_traffic: int = 1000,
         sample_size: int = None,
         estimated_duration: int = None
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Design an experiment from a natural language description.
         

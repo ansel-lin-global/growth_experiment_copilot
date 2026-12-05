@@ -1,5 +1,6 @@
 """Pydantic models for Chat Agent API."""
-from typing import List, Optional, Literal, Dict, Any
+from typing import Any, Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -13,13 +14,13 @@ class ChatMessage(BaseModel):
 
 class AgentChatRequest(BaseModel):
     """Request model for agent chat endpoint."""
-    messages: List[ChatMessage] = Field(
+    messages: list[ChatMessage] = Field(
         ..., min_length=1, description="Conversation history"
     )
-    conversation_id: Optional[str] = Field(
+    conversation_id: str | None = Field(
         None, description="Optional conversation ID for future session management"
     )
-    metadata: Optional[Dict[str, Any]] = Field(
+    metadata: dict[str, Any] | None = Field(
         None, description="Optional metadata like user role or locale"
     )
 
@@ -38,7 +39,7 @@ class AgentChatResponse(BaseModel):
     ] = Field(
         ..., description="Detected user intent"
     )
-    extra: Optional[Dict[str, Any]] = Field(
+    extra: dict[str, Any] | None = Field(
         None, description="Optional debug info like tool used and internal reasoning"
     )
 

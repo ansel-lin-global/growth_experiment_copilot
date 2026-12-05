@@ -1,7 +1,8 @@
 """FastAPI main application."""
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api import experiment_design, analysis_ab_test, analysis_causal, chat_agent
+
+from app.api import analysis_ab_test, analysis_causal, chat_agent, experiment_design
 from app.core.config import settings
 
 app = FastAPI(

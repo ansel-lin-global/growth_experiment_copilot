@@ -18,12 +18,12 @@ Example expected behavior for A/B test:
         - Recommend "extend experiment" rather than "immediate rollout"
         - NOT invent metrics like CTR or ARPU if not provided
 """
-from typing import Dict, Any, List, Optional
-from langchain_openai import ChatOpenAI
+from typing import Any
+
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_openai import ChatOpenAI
 
 from app.core.config import settings
-
 
 # System prompt for A/B test report writing - 5-section format
 AB_TEST_REPORT_SYSTEM_PROMPT = """You are an experienced Product Data Scientist writing A/B test analysis reports.
@@ -211,9 +211,9 @@ class ReportWriterAgent:
     
     def write_ab_test_report(
         self,
-        variant_results: List[Dict[str, Any]],
-        comparisons: List[Dict[str, Any]],
-        warnings: List[str],
+        variant_results: list[dict[str, Any]],
+        comparisons: list[dict[str, Any]],
+        warnings: list[str],
         trade_off_notes: str = "",
         primary_metric: str = "cvr"
     ) -> str:
@@ -386,7 +386,7 @@ class ReportWriterAgent:
         
         # Build metric context for the LLM
         if is_monetary:
-            metric_context = f"""PRIMARY METRIC: Revenue Per User (RPU) — a MONETARY metric.
+            metric_context = """PRIMARY METRIC: Revenue Per User (RPU) — a MONETARY metric.
 UNIT RULES:
 - ALL values must be in CURRENCY units ($ per user). Do NOT use %, pp, or proportion notation.
 - In Section 1, report Control RPU and Treatment RPU in $ (e.g., "Control: $5.00/user, Treatment: $6.00/user").
@@ -442,7 +442,7 @@ Remember:
     
     def write_did_report(
         self,
-        did_results: Dict[str, Any]
+        did_results: dict[str, Any]
     ) -> str:
         """
         Write a human-friendly DiD analysis report.
@@ -562,7 +562,7 @@ Write a professional DiD analysis report following the 5-section structure:
     
     def write_uplift_report(
         self,
-        uplift_results: Dict[str, Any]
+        uplift_results: dict[str, Any]
     ) -> str:
         """
         Write a human-friendly uplift modeling report.

@@ -1,5 +1,6 @@
 """Unit tests for causal_analyzer module."""
 import pytest
+
 from app.services.causal_analyzer import calculate_did, calculate_uplift_model
 
 

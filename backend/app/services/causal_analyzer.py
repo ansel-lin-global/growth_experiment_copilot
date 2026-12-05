@@ -1,10 +1,10 @@
 """Causal inference analysis functions."""
-from typing import Dict, List, Tuple, Any
+from typing import Any
+
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import LogisticRegression
-from sklearn.preprocessing import StandardScaler
 from scipy import stats
+from sklearn.linear_model import LogisticRegression
 
 
 def calculate_did(
@@ -17,7 +17,7 @@ def calculate_did(
     control_pre_n: int,
     control_post_n: int,
     metric_type: str = "proportion"
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Calculate Difference-in-Differences estimator.
     
@@ -88,8 +88,8 @@ def calculate_did(
 
 
 def calculate_uplift_model(
-    data: List[Dict[str, Any]]
-) -> Dict[str, Any]:
+    data: list[dict[str, Any]]
+) -> dict[str, Any]:
     """
     Simple uplift modeling using two separate logistic regression models.
     
@@ -112,9 +112,9 @@ def calculate_uplift_model(
     if 'features' in df.columns and df['features'].notna().any():
         # Flatten features into columns
         feature_cols = []
-        for idx, row in df.iterrows():
+        for _, row in df.iterrows():
             if pd.notna(row.get('features')) and isinstance(row['features'], dict):
-                for k, v in row['features'].items():
+                for k in row["features"]:
                     if k not in feature_cols:
                         feature_cols.append(k)
         
@@ -124,7 +124,7 @@ def calculate_uplift_model(
         y_treat = []
         y_control = []
         
-        for idx, row in df.iterrows():
+        for _, row in df.iterrows():
             features = row.get('features', {}) or {}
             feature_vec = [features.get(col, 0) for col in feature_cols]
             
@@ -154,7 +154,7 @@ def calculate_uplift_model(
     # Predict for all data
     if 'features' in df.columns and df['features'].notna().any():
         X_all = []
-        for idx, row in df.iterrows():
+        for _, row in df.iterrows():
             features = row.get('features', {}) or {}
             feature_vec = [features.get(col, 0) for col in feature_cols]
             X_all.append(feature_vec)

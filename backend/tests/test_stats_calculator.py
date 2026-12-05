@@ -1,11 +1,12 @@
 """Unit tests for stats_calculator module."""
-import pytest
 import numpy as np
+import pytest
+
 from app.services.stats_calculator import (
-    calculate_sample_size_proportion,
-    calculate_proportion_difference,
     calculate_mean_difference,
-    estimate_experiment_duration
+    calculate_proportion_difference,
+    calculate_sample_size_proportion,
+    estimate_experiment_duration,
 )
 
 
@@ -131,7 +132,7 @@ def test_check_sample_ratio_mismatch():
         expected_ratios=expected_ratios
     )
     
-    assert has_srm == False
+    assert not has_srm
     assert p_value > 0.01  # Should not be significant
     assert message == ""
     
@@ -144,7 +145,7 @@ def test_check_sample_ratio_mismatch():
         expected_ratios=expected_ratios
     )
     
-    assert has_srm == True
+    assert has_srm
     assert p_value < 0.01  # Should be significant
     assert "SRM" in message or "allocation" in message
     
@@ -157,7 +158,7 @@ def test_check_sample_ratio_mismatch():
         expected_ratios=expected_ratios
     )
     
-    assert has_srm == False
+    assert not has_srm
     assert message == ""
     
     # Test case: Default to equal allocation if not specified
@@ -167,4 +168,4 @@ def test_check_sample_ratio_mismatch():
         observed_counts=observed_counts
     )
     
-    assert has_srm == False
+    assert not has_srm

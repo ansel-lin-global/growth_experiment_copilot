@@ -1,20 +1,12 @@
 """API endpoint for A/B test analysis."""
-from typing import List, Dict, Any
-from fastapi import APIRouter, HTTPException
-from app.models.analysis_inputs import ABTestAnalysisRequest
-from app.models.analysis_outputs import (
-    ABTestAnalysisResponse,
-    VariantResult,
-    ComparisonResult
-)
-from app.services.stats_calculator import (
-    calculate_proportion_difference,
-    calculate_mean_difference,
-    check_sample_ratio_mismatch
-)
-from app.services.agent_report_writer import ReportWriterAgent
-from app.core.config import settings
 import numpy as np
+from fastapi import APIRouter, HTTPException
+
+from app.core.config import settings
+from app.models.analysis_inputs import ABTestAnalysisRequest
+from app.models.analysis_outputs import ABTestAnalysisResponse, ComparisonResult, VariantResult
+from app.services.agent_report_writer import ReportWriterAgent
+from app.services.stats_calculator import calculate_proportion_difference, check_sample_ratio_mismatch
 
 router = APIRouter()
 
@@ -213,7 +205,7 @@ async def analyze_ab_test(request: ABTestAnalysisRequest):
         raise HTTPException(status_code=500, detail=f"Error analyzing A/B test: {str(e)}")
 
 
-def generate_trade_off_notes(variant_results: List[VariantResult], control_variant: VariantResult) -> str:
+def generate_trade_off_notes(variant_results: list[VariantResult], control_variant: VariantResult) -> str:
     """
     Generate trade-off notes comparing metrics across variants.
     

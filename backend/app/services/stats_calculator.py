@@ -3,11 +3,11 @@
 Sign convention: All difference calculations use (treatment - control) convention.
 This means positive values indicate treatment performed better than control.
 """
-from typing import Tuple, Optional, List
+
 import numpy as np
 from scipy import stats
 from statsmodels.stats.power import NormalIndPower
-from statsmodels.stats.proportion import proportions_ztest, confint_proportions_2indep
+from statsmodels.stats.proportion import confint_proportions_2indep, proportions_ztest
 
 
 def calculate_sample_size_proportion(
@@ -70,7 +70,7 @@ def calculate_proportion_difference(
     n2: int,
     x2: int,
     alpha: float = 0.05
-) -> Tuple[float, float, Tuple[float, float], float, List[str]]:
+) -> tuple[float, float, tuple[float, float], float, list[str]]:
     """
     Calculate proportion difference test between two groups.
     
@@ -143,13 +143,13 @@ def calculate_proportion_difference(
         ci_lower, ci_upper = confint_proportions_2indep(
             x1, n1, x2, n2, alpha=alpha, method='score'
         )
-    except:
+    except Exception:
         # Fallback to wald method if score fails
         try:
             ci_lower, ci_upper = confint_proportions_2indep(
                 x1, n1, x2, n2, alpha=alpha, method='wald'
             )
-        except:
+        except Exception:
             # Ultimate fallback
             se = np.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2) if n1 > 0 and n2 > 0 else 0
             ci_lower = absolute_difference - 1.96 * se
@@ -167,7 +167,7 @@ def calculate_mean_difference(
     values1: np.ndarray,
     values2: np.ndarray,
     alpha: float = 0.05
-) -> Tuple[float, float, Tuple[float, float], float]:
+) -> tuple[float, float, tuple[float, float], float]:
     """
     Calculate mean difference test between two groups (Welch's t-test).
     
@@ -208,7 +208,7 @@ def estimate_experiment_duration(
     sample_size_per_variant: int,
     num_variants: int,
     expected_daily_traffic: int
-) -> Optional[int]:
+) -> int | None:
     """
     Estimate experiment duration in days.
     
@@ -230,10 +230,10 @@ def estimate_experiment_duration(
 
 
 def check_sample_ratio_mismatch(
-    observed_counts: List[int],
-    expected_ratios: Optional[List[float]] = None,
+    observed_counts: list[int],
+    expected_ratios: list[float] | None = None,
     alpha: float = 0.01
-) -> Tuple[bool, float, str]:
+) -> tuple[bool, float, str]:
     """
     Check for Sample Ratio Mismatch (SRM) using chi-square test.
     
