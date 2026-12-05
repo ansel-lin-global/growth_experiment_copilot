@@ -1,268 +1,89 @@
 @import "tailwindcss";
 
-/* Migrated from tailwind.config.ts (Tailwind v3) */
+/*
+ * Design tokens — adapted from the PostHog-inspired DESIGN.md
+ * (github.com/VoltAgent/awesome-design-md, MIT). See frontend/DESIGN.md.
+ * Style only: no PostHog marks, mascots or names are used in the app.
+ */
 @theme {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-slate-950: #020617;
-  --color-slate-900: #0f172a;
-  --color-slate-800: #1e293b;
-  --color-slate-700: #334155;
-  --color-slate-400: #94a3b8;
-  --color-purple-500: #8b5cf6;
-  --color-purple-600: #7c3aed;
-  --color-purple-900: #4c1d95;
-  --color-rose-500: #f43f5e;
-  --color-rose-600: #e11d48;
-  --color-rose-900: #881337;
-  --color-fuchsia-500: #d946ef;
-  --color-rosegold-50: #fdf8f6;
-  --color-rosegold-100: #f9ebe6;
-  --color-rosegold-200: #f3d5cc;
-  --color-rosegold-300: #e8b4a6;
-  --color-rosegold-400: #d4907d;
-  --color-rosegold-500: #c17a66;
-  --color-rosegold-600: #a8604e;
-  --color-rosegold-700: #8a4d3f;
-  --color-rosegold-800: #6d3d32;
-  --color-rosegold-900: #5a3229;
-  --animate-fade-in: fadeIn 0.5s ease-out;
-  --animate-slow-pan: pan 20s linear infinite;
-  --shadow-glass: 0 0 20px rgba(0, 0, 0, 0.1) inset;
-  --shadow-surface: 0 1px 0 rgba(255, 255, 255, 0.1) inset;
-  --shadow-purple-glow: 0 0 15px rgba(124, 58, 237, 0.5);
-  --shadow-rose-glow: 0 0 15px rgba(225, 29, 72, 0.5);
-  @keyframes fadeIn {
-    0% { opacity: 0; transform: translateY(10px); }
-    100% { opacity: 1; transform: translateY(0); }
+  --font-sans: var(--font-plex), "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+  --font-mono: var(--font-code), "Source Code Pro", ui-monospace, monospace;
+
+  /* Brand */
+  --color-primary: #f7a501;
+  --color-primary-pressed: #dd9001;
+  --color-primary-active: #b17816;
+  --color-on-primary: #23251d;
+
+  /* Text */
+  --color-ink: #23251d;
+  --color-body: #4d4f46;
+  --color-charcoal: #33342d;
+  --color-mute: #6c6e63;
+  --color-ash: #9b9c92;
+  --color-stone: #b6b7af;
+
+  /* Surface */
+  --color-canvas: #eeefe9;
+  --color-surface-soft: #e5e7e0;
+  --color-surface-card: #ffffff;
+  --color-surface-doc: #fcfcfa;
+  --color-surface-dark: #23251d;
+  --color-hairline: #bfc1b7;
+  --color-hairline-soft: #dcdfd2;
+  --color-on-dark: #ffffff;
+
+  /* Semantic */
+  --color-link: #1078a3;
+  --color-info: #2c84e0;
+  --color-info-soft: #dceaf6;
+  --color-negative: #cd4239;
+  --color-negative-soft: #f7d6d3;
+  --color-positive: #2c8c66;
+  --color-positive-soft: #d9eddf;
+  --color-note: #7c44a6;
+  --color-note-soft: #e7d8ee;
+
+  /* Shape: 6px is the default radius for cards, inputs and buttons */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+@layer base {
+  html {
+    scrollbar-gutter: stable;
   }
-  @keyframes pan {
-    0% { background-position: 0% 0%; }
-    100% { background-position: 100% 100%; }
+
+  body {
+    @apply bg-canvas font-sans text-body antialiased;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply text-ink;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(59 130 246 / 0.5);
+    outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply text-ink;
+  }
+
+  ::placeholder {
+    @apply text-ash;
   }
 }
 
-@utility bg-gradient-radial {
-  background-image: radial-gradient(var(--tw-gradient-stops));
-}
-
-:root {
-  --background: #0B0F19;
-  /* Deep matte charcoal */
-  --foreground: #f8fafc;
-
-  /* Magma Palette */
-  --c-purple: #7c3aed;
-  --c-rose: #e11d48;
-  --c-fuchsia: #c026d3;
-  --c-slate-800: #1e293b;
-  --c-slate-900: #0f172a;
-}
-
-html {
-  scrollbar-gutter: stable;
-}
-
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: 'Inter', -apple-system, system-ui, sans-serif;
-  overflow-x: hidden;
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Background Utilities */
-.causal-bg {
-  background-color: var(--background);
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-}
-
-.causal-bg::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 40px 40px;
-  mask-image: radial-gradient(circle at center, black 40%, transparent 100%);
-  pointer-events: none;
-}
-
-/* Glassmorphism - Optical Glass */
-.glass-panel {
-  background: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  /* Top highlight */
-}
-
-/* Surface Cards - Muted Magma */
-.surface-card {
-  background: linear-gradient(180deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.7) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  transition: all 0.2s ease;
-}
-
-.surface-card:hover {
-  border-color: rgba(124, 58, 237, 0.3);
-  /* Purple hint */
-  transform: translateY(-1px);
-}
-
-/* Typography Overrides */
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  letter-spacing: -0.025em;
-  font-weight: 600;
-}
-
-.font-mono-num {
+@utility tabular {
   font-variant-numeric: tabular-nums;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-}
-
-/* Buttons */
-.btn-primary {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0) 100%), #7c3aed;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  transition: all 0.2s;
-}
-
-.btn-primary:active {
-  background: #6d28d9;
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
-}
-
-.text-gradient-magma {
-  background: linear-gradient(to right, #c026d3, #7c3aed, #e11d48);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* Scrollbar Styling - Neutral slate theme */
-::-webkit-scrollbar {
-  width: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: #0a0a0a;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.4);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.6);
-}
-
-/* Form Input Styling - Ensure text is always visible */
-input[type="text"],
-input[type="number"],
-input[type="email"],
-input[type="password"],
-textarea,
-select {
-  color: #ffffff !important;
-  background-color: rgba(31, 41, 55, 0.8) !important;
-  -webkit-text-fill-color: #ffffff !important;
-}
-
-input[type="text"]:focus,
-input[type="number"]:focus,
-input[type="email"]:focus,
-input[type="password"]:focus,
-textarea:focus,
-select:focus {
-  color: #ffffff !important;
-  background-color: rgba(31, 41, 55, 0.9) !important;
-  -webkit-text-fill-color: #ffffff !important;
-}
-
-/* Handle autofill */
-input:-webkit-autofill,
-input:-webkit-autofill:hover,
-input:-webkit-autofill:focus,
-input:-webkit-autofill:active,
-textarea:-webkit-autofill,
-textarea:-webkit-autofill:hover,
-textarea:-webkit-autofill:focus,
-textarea:-webkit-autofill:active,
-select:-webkit-autofill,
-select:-webkit-autofill:hover,
-select:-webkit-autofill:focus,
-select:-webkit-autofill:active {
-  -webkit-text-fill-color: #ffffff !important;
-  -webkit-box-shadow: 0 0 0px 1000px rgba(31, 41, 55, 0.8) inset !important;
-  box-shadow: 0 0 0px 1000px rgba(31, 41, 55, 0.8) inset !important;
-  transition: background-color 5000s ease-in-out 0s;
-}
-
-/* Ensure placeholder text is visible but dimmed */
-input::placeholder,
-textarea::placeholder {
-  color: #6b7280 !important;
-  opacity: 1;
-}
-
-input::-webkit-input-placeholder,
-textarea::-webkit-input-placeholder {
-  color: #6b7280 !important;
-  opacity: 1;
-}
-
-input::-moz-placeholder,
-textarea::-moz-placeholder {
-  color: #6b7280 !important;
-  opacity: 1;
-}
-
-input:-ms-input-placeholder,
-textarea:-ms-input-placeholder {
-  color: #6b7280 !important;
-  opacity: 1;
-}
-
-
-/* Prose list styling - override Tailwind reset to show bullet markers */
-.prose ul {
-  list-style-type: disc !important;
-  list-style-position: inside !important;
-  padding-left: 0.5rem !important;
-  margin-top: 0.5rem !important;
-  margin-bottom: 0.5rem !important;
-}
-
-.prose ul li {
-  display: list-item !important;
-  padding-left: 0.25rem !important;
-  margin-bottom: 0.5rem !important;
-}
-
-.prose ul li::marker {
-  color: #a78bfa !important;
-  /* purple-400 */
 }
