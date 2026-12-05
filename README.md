@@ -23,7 +23,7 @@ The statistics are deterministic Python (SciPy / statsmodels). The LLM only plan
 ## Architecture
 
 ```
-          ┌──────────────── frontend/ (Next.js 14, App Router) ────────────────┐
+          ┌──────────────── frontend/ (Next.js 16, App Router) ────────────────┐
           │  /agent        /experiment-design        /analysis                 │
           └──────┬──────────────────┬─────────────────────┬────────────────────┘
                  │ POST /api/agent-chat                    │ POST /api/analyze-*
@@ -65,10 +65,16 @@ growth-experiment-copilot/
 │   │       ├── agent_experiment_design.py # LLM design blueprint
 │   │       └── agent_report_writer.py     # LLM report writer
 │   └── tests/
-├── frontend/                        # Next.js 14 · TypeScript · Tailwind
+├── frontend/                        # Next.js 16 · React 19 · Tailwind v4 · pnpm
+│   ├── DESIGN.md                    # design system: tokens + rules (read before UI work)
 │   ├── app/                         # pages: /, /agent, /experiment-design, /analysis
 │   ├── components/
-│   └── lib/api.ts                   # typed backend client
+│   │   ├── ui.tsx                   # Button, Card, Field, Banner, PillTabs, Stat
+│   │   ├── analysis/                # A/B + DiD forms, results, CI strip
+│   │   └── agent/                   # chat session list
+│   └── lib/
+│       ├── api.ts                   # typed backend client (mirrors Pydantic models)
+│       └── useChatSessions.ts       # chat sessions in localStorage
 └── render.yaml                      # backend deploy (Render)
 ```
 
@@ -79,7 +85,7 @@ growth-experiment-copilot/
 ### Prerequisites
 
 - [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh` or `brew install uv`). uv downloads Python 3.12 for you.
-- Node.js 18+ (`brew install node` or [nvm](https://github.com/nvm-sh/nvm))
+- Node.js 20.9+ (`.nvmrc` pins 22) and [pnpm](https://pnpm.io/installation) (`npm install -g pnpm`)
 - An OpenAI API key
 
 ### 1. Backend
@@ -99,8 +105,8 @@ uv run uvicorn app.main:app --reload --port 8000
 
 ```bash
 cd frontend
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Open <http://localhost:3000>.
@@ -109,15 +115,18 @@ Open <http://localhost:3000>.
 
 ## Development
 
-All commands run from `backend/`:
+| Task | Backend (`backend/`) | Frontend (`frontend/`) |
+|---|---|---|
+| Install | `uv sync` | `pnpm install` |
+| Run tests | `uv run pytest` | — |
+| Lint | `uv run ruff check` | `pnpm lint` |
+| Format | `uv run ruff format` | — |
+| Type check | — | `pnpm typecheck` |
+| Production build | — | `pnpm build` |
+| Add a dependency | `uv add <pkg>` (`--dev` for dev-only) | `pnpm add <pkg>` (`-D` for dev-only) |
+| Upgrade the lockfile | `uv lock --upgrade` | `pnpm update` |
 
-| Task | Command |
-|---|---|
-| Run tests | `uv run pytest` |
-| Lint | `uv run ruff check` |
-| Format | `uv run ruff format` |
-| Add a dependency | `uv add <package>` (dev-only: `uv add --dev <package>`) |
-| Upgrade the lockfile | `uv lock --upgrade` |
+The UI follows `frontend/DESIGN.md` (tokens live in `app/globals.css`). It's adapted from a public [DESIGN.md](https://github.com/VoltAgent/awesome-design-md) style analysis, MIT licensed. Only the style is borrowed; no third-party marks are used.
 
 The tests don't call OpenAI: the LLM report writer is replaced with a fake. They cover the statistics, the shared analysis interface, and REST and chat parity.
 
@@ -173,7 +182,7 @@ Sign convention everywhere: **positive = treatment better than control**.
 ## Deployment
 
 - **Backend → Render** using `render.yaml`. The root directory is `backend/`. The build runs `uv sync --frozen --no-dev` and the start command is `uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `OPENAI_API_KEY` and `FRONTEND_URL` in the Render dashboard.
-- **Frontend → Vercel.** The root directory is `frontend/`. Set `NEXT_PUBLIC_API_URL` to the Render URL.
+- **Frontend → Vercel.** The root directory is `frontend/`. Vercel detects pnpm from `pnpm-lock.yaml`; set `ENABLE_EXPERIMENTAL_COREPACK=1` so it uses the exact version in `packageManager`. Set `NEXT_PUBLIC_API_URL` to the Render URL (it is inlined at build time).
 
 ---
 
@@ -192,8 +201,8 @@ Sign convention everywhere: **positive = treatment better than control**.
 |---|---|
 | Backend | FastAPI · Pydantic v2 · pydantic-settings · LangChain · OpenAI |
 | Statistics | SciPy · statsmodels · NumPy · pandas · scikit-learn |
-| Tooling | uv · Ruff · pytest |
-| Frontend | Next.js 14 · TypeScript · Tailwind CSS · React Markdown |
+| Tooling | uv · Ruff · pytest · pnpm · ESLint |
+| Frontend | Next.js 16 · React 19 · TypeScript · Tailwind CSS v4 · React Markdown |
 | Deployment | Render (backend) · Vercel (frontend) |
 
 ---
