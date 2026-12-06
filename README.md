@@ -94,6 +94,7 @@ The skewed allocation is flagged before any effect is read, and the DiD on aggre
 
 - **Tests.** `uv run pytest` runs 26 tests over the statistics, the shared analysis interface, and REST-versus-chat parity. They never call OpenAI; the report writer is replaced with a fake.
 - **Lint and types.** `uv run ruff check` and `uv run ruff format` for the backend; `pnpm lint`, `pnpm typecheck` and `pnpm build` for the frontend.
+- **CI.** GitHub Actions runs backend lint, format check, tests and `demo.py`, and frontend lint, typecheck and build on every push to `main` and every pull request.
 - **Reproducible installs.** `uv.lock` and `pnpm-lock.yaml` pin dependencies; `.python-version` and `.nvmrc` pin the runtimes.
 - **UI.** Styled from [`frontend/DESIGN.md`](frontend/DESIGN.md), adapted from a public MIT-licensed [DESIGN.md](https://github.com/VoltAgent/awesome-design-md) style analysis. Only the style is borrowed; no third-party marks are used.
 
@@ -112,7 +113,7 @@ render.yaml         backend deploy (Render); the frontend deploys to Vercel
 
 ## Scope
 
-Not included: authentication, a database (chat sessions live in the browser's localStorage), per-user data upload for exact revenue inference, sequential testing or other early-stopping rules, multiple-testing correction beyond a warning, and CI. Every LLM feature needs an OpenAI key; the deterministic analysis does not.
+Not included: authentication, a database (chat sessions live in the browser's localStorage), per-user data upload for exact revenue inference, sequential testing or other early-stopping rules, and multiple-testing correction beyond a warning. Every LLM feature needs an OpenAI key; the deterministic analysis does not.
 
 ## License
 
